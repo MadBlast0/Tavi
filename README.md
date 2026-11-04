@@ -48,41 +48,42 @@ The website has no Rust, so it has a server of its own:
 The two read the same instruction text, out of `shared/instructions.json`, and
 the same request shape, so a model is told the same thing and asked the same
 way whichever surface the request came from. Vite proxies `/api` to the server
-in development, and `pnpm tauri dev` starts both. The same chat route can later
+in development, and `bun run tauri dev` starts both. The same chat route can later
 deploy as a serverless function, which is what makes a web build cheap.
 
 ## Prerequisites
 
-- Node 20+
-- pnpm — `npm install -g --allow-scripts=pnpm pnpm`
+- Bun — `powershell -c "irm bun.sh/install.ps1 | iex"` on Windows, or
+  `curl -fsSL https://bun.sh/install | bash` elsewhere
+- Node 20+ — the test runner (`bun run test` runs `node --test`)
 - Rust (stable) — `winget install Rustlang.Rust` or <https://rustup.rs>
 - Windows: MSVC Build Tools (already present on this machine)
 
 ## Running
 
 ```bash
-pnpm install
+bun install
 
-# web target — http://localhost:1420, with the Node server behind it
-pnpm dev
+# web target — http://localhost:1420, with the chat server behind it
+bun run dev
 
 # desktop window — the app talks to the provider from Rust, so it needs
 # nothing but the frontend server
-pnpm tauri dev
+bun run tauri dev
 ```
 
 Or double-click `preview.bat`, which does the same thing and stays open on
 failure. It starts the desktop window and the Node server, and opens a browser
 tab on the same URL — so you get both surfaces from one command, and both of
-them hot-reload as you edit. It refuses to start if `pnpm` is missing, or if
+them hot-reload as you edit. It refuses to start if `bun` is missing, or if
 either port is already taken, rather than running half-started.
 
 ## Checking
 
 ```bash
-pnpm typecheck   # tsc --noEmit, over src and server
-pnpm test        # the unit tests
-pnpm build       # tsc, then the production bundle
+bun run typecheck   # tsc --noEmit, over src and server
+bun run test        # the unit tests
+bun run build       # tsc, then the production bundle
 ```
 
 The Rust side has its own:
@@ -91,7 +92,7 @@ The Rust side has its own:
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-`pnpm typecheck` and `pnpm test` are what CI runs, and both must be clean
+`bun run typecheck` and `bun run test` are what CI runs, and both must be clean
 before a commit. They cover `src` and `server`; the tests live beside what
 they test — `src/lib/*.test.ts` for the stores and the rules, and
 `src/blocks/**` for the parts of the interface that have logic in them.
@@ -104,12 +105,12 @@ website's server takes the key from its environment, and the desktop app reads
 the file itself. Neither copies it anywhere, and a release build does not look
 for it at all.
 
-`pnpm dev` starts Vite and the Node server together via `concurrently`.
-`pnpm dev:web` starts only Vite, and `pnpm dev:server` only the Node server.
-`pnpm tauri dev` starts both as well as the desktop window, so the browser at
+`bun run dev` starts Vite and the Node server together via `concurrently`.
+`bun run dev:web` starts only Vite, and `bun run dev:server` only the Node server.
+`bun run tauri dev` starts both as well as the desktop window, so the browser at
 `http://localhost:1420` has a backend to talk to while the app is open.
 
-This project uses pnpm and ships `pnpm-lock.yaml`. Do not install with npm: it
+This project uses bun and ships `bun.lock`. Do not install with npm: it
 would resolve a different set of versions from the registry and put it in
 `node_modules` without saying so, and the app would start against dependencies
 nobody else has.
@@ -130,7 +131,7 @@ So each checkout takes a port of its own:
 | The second | `1430` | `8790` |
 
 ```bash
-TAVI_WEB_PORT=1430 CHAT_SERVER_PORT=8790 pnpm dev
+TAVI_WEB_PORT=1430 CHAT_SERVER_PORT=8790 bun run dev
 ```
 
 The desktop app needs the same two, because the window loads the frontend from
@@ -143,18 +144,18 @@ Tauri merges over the file's own settings:
 {
   "build": {
     "devUrl": "http://localhost:1430",
-    "beforeDevCommand": "pnpm dev"
+    "beforeDevCommand": "bun run dev"
   }
 }
 ```
 
 ```bash
-pnpm tauri dev --config tauri.local.json
+bun run tauri dev --config tauri.local.json
 ```
 
 It is a **file** rather than a string on the command line because PowerShell
 takes the double quotes out of an argument before a native program sees it, and
-the CLI wants JSON — `pnpm tauri dev --config '{"build":{...}}'` arrives
+the CLI wants JSON — `bun run tauri dev --config '{"build":{...}}'` arrives
 without its quotes and is refused as malformed.
 
 And the two need their own folder for the app's files, because the app's data
@@ -163,7 +164,7 @@ checkout: without this, both write the same conversations file and fight over
 the same remembered window.
 
 ```bash
-TAVI_DATA_DIR=~/.tavi/second TAVI_PROJECTS_DIR=~/.tavi/second-projects pnpm tauri dev --config tauri.local.json
+TAVI_DATA_DIR=~/.tavi/second TAVI_PROJECTS_DIR=~/.tavi/second-projects bun run tauri dev --config tauri.local.json
 ```
 
 The **credential store is not redirected**, and deliberately so: a key belongs
@@ -429,7 +430,7 @@ shape rather than a font the app does not ship. Every platform's icons are
 generated from it:
 
 ```bash
-pnpm tauri icon src-tauri/app-icon.svg
+bun run tauri icon src-tauri/app-icon.svg
 ```
 
 The command also writes iOS and Android assets, which this desktop app does
@@ -855,7 +856,7 @@ so tool support is intermittent.
   OS: DirectWrite on Windows, Core Text on macOS, Fontconfig on Linux. A web page
   has no access to the system font registry — there is no standard API for it, and
   the Chromium-only Local Font Access API would mean a permission prompt and a
-  different answer per browser — so `pnpm dev` shows the app's own font and a
+  different answer per browser — so `bun run dev` shows the app's own font and a
   message saying where the list comes from, rather than a fake one. This is also
   why there is no bundled list of font names anywhere: a list written into the
   app would name fonts that are not installed, and CSS substitutes silently, so
@@ -970,7 +971,7 @@ so tool support is intermittent.
 ## Local edits to generated files
 
 These files come from the assistant-ui component registry and are regenerated by
-`pnpm dlx shadcn@latest add @assistant-ui/thread`. Each edit below is marked in place
+`bunx shadcn@latest add @assistant-ui/thread`. Each edit below is marked in place
 and **will be lost on regeneration**:
 
 | File | Edit |

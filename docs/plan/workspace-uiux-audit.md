@@ -3,7 +3,7 @@
 **Date:** 2026-10-27
 **Scope:** the workspace shipped under `src/blocks/workspace/`, its layout store, and the app integration in `src/blocks/prompt-input/prompt-block.tsx` and `src/blocks/shell/sidebar-nav.tsx`.
 **Baseline:** `docs/plan/ui-ux-plan.md` §1.8, §1.9, §4.3, §4.3.1, `docs/plan/ui-ux-handoff.md`, `docs/plan/ui-ux-research.md`, and the newer `docs/plan/claude-desktop-workspace-reference.md`.
-**Method:** read the plan and the code, ran the app at `1189×800`, `800×600`, and `589×338` with seeded layouts, and checked the DOM/state readbacks. `pnpm typecheck` is clean.
+**Method:** read the plan and the code, ran the app at `1189×800`, `800×600`, and `589×338` with seeded layouts, and checked the DOM/state readbacks. `bun run typecheck` is clean.
 **No source files were changed.**
 
 The pane *frame* is mostly right: flat regions, hairline separators, fixed header, independent content scroll, and per-pane composers for bound sessions. The failures are in **what a pane is allowed to render**, **chrome that should not exist**, **the header action model**, and **state transitions when panes are docked, focused, or resized**. The plan tracker overstates completion: 4.3, 5.2, 7.5, 7.6, 8.4 and 8.5 all claim done or near-done while the defects below are reproducible.
@@ -177,11 +177,11 @@ Keep F5 split into separate commits if Forge's context is tight: dock activation
 5. Diff pane inside 400px, 300px, and 240px pane widths at `1189×800`, `800×600`, `600×338`, and `480×320`. No clipped file identity, no toolbar collision, no page scrollbar.
 6. Pop out a terminal and a session; verify one header only, launchers/actions present, close and dock-back labelled correctly, dock back at the saved target.
 7. Keyboard: tab to every header control, menu, splitter, and tab; close a tab with Delete; resize with arrows/Home/End; confirm the focused pane is announced.
-8. Run `pnpm typecheck`, `pnpm test`, and `pnpm build`; report all three, not just typecheck.
+8. Run `bun run typecheck`, `bun run test`, and `bun run build`; report all three, not just typecheck.
 
 ## Evidence
 
-- Code: line references above; `pnpm typecheck` → `tsc --noEmit`, clean.
+- Code: line references above; `bun run typecheck` → `tsc --noEmit`, clean.
 - Live `1189×800`, three panes: unbound Code Session pane rendered the root landing (“What can I help with?”) with the root composer; Diff showed the sample strip, wrapped toolbar, and a file rail wider than the code column; Terminal showed a second sample strip and State select.
 - Live `800×600`, Code Session + Diff at 50/50: Diff file rail 256px, code column ≈150px, selected-file title truncated to “sr…”, toolbar wrapped, horizontal scrollbar.
 - Live `589×338`, three panes: landing content clipped inside the pane; Diff and Terminal each lost height to repeated strips; first pane's title and actions remained but content was not usable.

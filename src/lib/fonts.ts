@@ -81,7 +81,7 @@ const queryLocalFonts = async (): Promise<FontDiscoveryResult> => {
       ok: false,
       reason: "unsupported",
       message:
-        "This browser cannot list the fonts installed on this computer. Installed fonts can only be listed in the desktop app. Start it with `pnpm tauri dev`.",
+        "This browser cannot list the fonts installed on this computer. Installed fonts can only be listed in the desktop app. Start it with `bun run tauri dev`.",
     };
   }
 
@@ -149,7 +149,7 @@ async function discover(): Promise<FontDiscoveryResult> {
     reason: isDesktopApp() ? "failed" : "unsupported",
     message: isDesktopApp()
       ? "Could not read the installed fonts."
-      : "Installed fonts can only be listed in the desktop app. Start it with `pnpm tauri dev`.",
+      : "Installed fonts can only be listed in the desktop app. Start it with `bun run tauri dev`.",
   };
 }
 

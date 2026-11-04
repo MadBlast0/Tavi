@@ -1,7 +1,6 @@
 # Logs
 logs
 *.log
-pnpm-debug.log*
 
 # Secrets. `*.local` already covers .env.local, but a bare `.env` would
 # otherwise be committed, and it is the file most likely to hold a provider key.

@@ -131,7 +131,7 @@ That migration has a defined end point and is not a sync: the app bringing the
 website's conversations across on first run is a migration, and it should stay
 labelled as one. There is no account, so there is nothing to sync against.
 
-**In development the two share one area.** `pnpm tauri dev` runs the webview
+**In development the two share one area.** `bun run tauri dev` runs the webview
 and a browser tab on the same origin, `http://localhost:1420`, so a preference
 set in one is visible in the other — and **a bug that depends on a fresh
 `localStorage` will not reproduce in development.** In production the app is

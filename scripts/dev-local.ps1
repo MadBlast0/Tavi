@@ -72,7 +72,7 @@ $configPath = Join-Path $state "tauri.local.json"
 $config = @{
   build = @{
     devUrl           = "http://localhost:$($env:TAVI_WEB_PORT)"
-    beforeDevCommand = "pnpm dev"
+    beforeDevCommand = "bun run dev"
   }
 } | ConvertTo-Json -Depth 3
 New-Item -ItemType Directory -Force -Path $state | Out-Null
@@ -99,7 +99,7 @@ Write-Host "  data   $($env:TAVI_DATA_DIR)"
 Write-Host ""
 
 switch ($Target) {
-  "app" { pnpm tauri dev --config "$configPath" }
-  "web" { pnpm dev }
-  "server" { pnpm dev:server }
+  "app" { bun run tauri dev --config "$configPath" }
+  "web" { bun run dev }
+  "server" { bun run dev:server }
 }

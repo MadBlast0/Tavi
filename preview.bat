@@ -15,39 +15,32 @@ rem   - Vite on 1420, which serves the frontend to both
 rem   - the Tauri app itself, which reloads as you edit
 rem   - a browser tab on http://localhost:1420, so the web target is there too
 rem
-rem The two servers are started by `pnpm dev`, which the Tauri command runs
+rem The two servers are started by `bun run dev`, which the Tauri command runs
 rem before it builds the app, so there is one thing to stop and one window to
 rem read the output from.
 
 cd /d "%~dp0"
 
-rem pnpm only, and no fallback to npm.
+rem bun only, and no fallback to npm.
 rem
-rem There used to be one, and it was wrong. This repo used to ship a
-rem package-lock.json, so npm and pnpm agreed on the same tree and falling
-rem back was harmless. That lockfile is gone: the tree now lives in
-rem pnpm-lock.yaml, and an npm install would resolve a different set of
-rem versions from the registry and put it in node_modules without saying so.
-rem The app would still start, which is the problem - it would just be
-rem running against dependencies nobody else has, and the first symptom
-rem would be a bug report about something that is not really broken.
+rem There used to be a fallback, and it was wrong. An npm install would
+rem resolve a different set of versions from the registry and put it in
+rem node_modules without saying so. The app would still start, which is the
+rem problem - it would just be running against dependencies nobody else has,
+rem and the first symptom would be a bug report about something that is not
+rem really broken.
 rem
-rem So: pnpm, or nothing. If you do not have it: npm install -g --allow-scripts=pnpm pnpm
-rem The --allow-scripts flag is not optional on npm 12. It blocks install
-rem scripts by default, and pnpm's own setup is one, so without it the
-rem command appears to succeed and then prints nothing when run.
+rem So: bun, or nothing. If you do not have it:
+rem     powershell -c "irm bun.sh/install.ps1 | iex"
 
-where pnpm >nul 2>&1
+where bun >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo   pnpm was not found on PATH.
+    echo   bun was not found on PATH.
     echo.
-    echo   This project uses pnpm. To install it, run:
+    echo   This project uses bun. To install it, run:
     echo.
-    echo       npm install -g --allow-scripts=pnpm pnpm
-    echo.
-    echo   --allow-scripts is required: npm 12 blocks install scripts by
-    echo   default, and without it pnpm installs but does not work.
+    echo       powershell -c "irm bun.sh/install.ps1 | iex"
     echo.
     pause
     exit /b 1
@@ -100,10 +93,10 @@ rem The browser is opened by Vite, which opens it when the dev server is
 rem ready rather than when this file is run - a tab opened before the server
 rem is listening shows a connection error that looks like the app is broken.
 rem
-rem `pnpm dev:web` is what starts Vite, so the browser opens whichever of the
-rem three commands is used: this one, `pnpm dev`, or `pnpm dev:web` on its own.
+rem `bun run dev:web` is what starts Vite, so the browser opens whichever of the
+rem three commands is used: this one, `bun run dev`, or `bun run dev:web` on its own.
 
-pnpm tauri dev
+bun run tauri dev
 set "EXITCODE=%errorlevel%"
 
 rem The window has to stay open on failure. A double-clicked .bat that closes

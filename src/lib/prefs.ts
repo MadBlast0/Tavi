@@ -10,7 +10,7 @@
  * origin, and the app and the website are two origins in production, so they
  * are two profiles with two preference sets that share one code path. A
  * preference never crosses between them except as a one-time migration. In
- * development they share an origin — `pnpm tauri dev` runs both on
+ * development they share an origin — `bun run tauri dev` runs both on
  * `http://localhost:1420` — so a preference set in one is visible in the other,
  * and a bug that depends on a fresh `localStorage` will not reproduce there.
  *

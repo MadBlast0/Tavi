@@ -345,7 +345,7 @@ export const closePaneWindow = async (id: string): Promise<void> => {
 const requireDesktop = () => {
   if (!isDesktopApp()) {
     throw new Error(
-      "This is only available in the desktop app. Start it with `pnpm tauri dev`.",
+      "This is only available in the desktop app. Start it with `bun run tauri dev`.",
     )
   }
 }
