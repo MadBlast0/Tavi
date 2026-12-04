@@ -62,13 +62,16 @@ export function TitleBar() {
 
   const onOpenViewFromTitleBar = React.useCallback(
     (id: string) => {
-      if (panes.length > 0) return false
-      const sessionPane = ensureSessionPane()
-      if (!sessionPane) return false
-      addPane(id, { anchorPaneId: sessionPane.id })
+      if (panes.length === 0) {
+        const sessionPane = ensureSessionPane()
+        if (!sessionPane) return false
+        addPane(id, { anchorPaneId: sessionPane.id })
+        return true
+      }
+      addPane(id, { anchorPaneId: activePaneId ?? undefined })
       return true
     },
-    [panes.length, ensureSessionPane],
+    [panes.length, ensureSessionPane, activePaneId],
   )
 
   const onOpenParallelSession = React.useCallback(() => {
@@ -127,11 +130,9 @@ export function TitleBar() {
 
       {page === "session" ? (
         <div className="flex shrink-0 items-center gap-0.5 px-1">
-          {panes.length === 0 ? (
-            <ViewsPickerProvider onAdd={onOpenViewFromTitleBar}>
-              <ViewsPicker className="hidden sm:flex items-center gap-0.5" />
-            </ViewsPickerProvider>
-          ) : null}
+          <ViewsPickerProvider onAdd={onOpenViewFromTitleBar}>
+            <ViewsPicker className="hidden sm:flex items-center gap-0.5" />
+          </ViewsPickerProvider>
           <TooltipIconButton
             tooltip="Open parallel session"
             size="icon-xs"

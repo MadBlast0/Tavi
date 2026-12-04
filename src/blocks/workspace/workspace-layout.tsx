@@ -141,7 +141,7 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
       data-pane-drop-target={pane.id}
       data-pane-drop-kind="pane"
       className={cn(
-        "relative flex min-h-0 min-w-0 flex-1",
+        "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl",
         "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']",
         "data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4",
         "data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4",
@@ -210,7 +210,7 @@ function PaneDropTarget({ paneId, onSessionDrop, children }: {
   return <div
     data-pane-drop-target={paneId}
     data-pane-drop-kind="pane"
-    className={cn("relative flex min-h-0 min-w-0 flex-1", "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']", "data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4", "data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4", "data-[drop-edge=center]:before:opacity-100 data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100")}
+    className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl", "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']", "data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4", "data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4", "data-[drop-edge=center]:before:opacity-100 data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100")}
     onDragOver={(event) => {
       if (["application/x-tavi-pane", "application/x-tavi-tab", "application/x-tavi-session"].some((type) => event.dataTransfer.types.includes(type))) {
         event.preventDefault()
@@ -660,7 +660,7 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
       setActiveTab,
       closePane: handleClosePane,
     }}>
-      <section data-slot="workspace-layout" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-[-2px]", className)} aria-label="Workspace" tabIndex={-1}>
+      <section data-slot="workspace-layout" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col bg-sidebar p-2 focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-[-2px]", className)} aria-label="Workspace" tabIndex={-1}>
         {notice ? (
           /* A notice floats over the layout. It used to be a paragraph
              above the tree, so a refused drop pushed every pane down and

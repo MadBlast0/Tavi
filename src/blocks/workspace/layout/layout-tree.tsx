@@ -347,28 +347,20 @@ function SplitSeparator({
         "group relative z-10 shrink-0 touch-none select-none",
         "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground/60",
         horizontal
-          ? "w-px cursor-col-resize"
-          : "h-px cursor-row-resize",
+          ? "w-2 cursor-col-resize"
+          : "h-2 cursor-row-resize",
       )}
     >
-      {/* The hairline itself, and a wider band over it so it can be caught
-          without being fat. The band is transparent and only shows a hint
-          of the app's own focus colour when the divider is under the
-          pointer. */}
+      {/* An 8px gap separates floating pane cards without outer borders.
+          The resize indicator appears inside the gap on hover or focus. */}
       <span
         aria-hidden
         className={cn(
-          cn("absolute inset-0", activeNeighbor ? "bg-foreground/60" : "bg-border"),
-          horizontal ? "inset-y-0 left-0 w-px" : "inset-x-0 top-0 h-px",
-        )}
-      />
-      <span
-        aria-hidden
-        className={cn(
-          "absolute opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
+          "absolute rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100",
+          activeNeighbor ? "bg-foreground/60" : "bg-border",
           horizontal
-            ? "-inset-x-1 inset-y-0 bg-foreground/20"
-            : "-inset-y-1 inset-x-0 bg-foreground/20",
+            ? "inset-y-3 left-1/2 w-1 -translate-x-1/2"
+            : "inset-x-3 top-1/2 h-1 -translate-y-1/2",
         )}
       />
     </div>

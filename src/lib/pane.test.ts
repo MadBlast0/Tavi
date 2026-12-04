@@ -90,17 +90,13 @@ test("the pane carries a title and an icon", () => {
   assert.ok(pane.includes("children?:"), "the pane should take content")
 })
 
-test("the pane is a region, not a card", () => {
-  // No rounded corners, no border of its own, no shadow. It is separated
-  // from its neighbour by a single hairline, which is the split's job and
-  // not the pane's.
+test("the pane is a borderless floating rounded card", () => {
+  // Floating rounded surface separated by gaps on the workspace backdrop,
+  // with no outer border or shadow of its own.
   assert.ok(
-    !pane.includes("rounded-"),
-    "the pane should have no rounded corners of its own",
+    pane.includes("rounded-2xl"),
+    "the pane should have rounded corners matching the work area",
   )
-  // The "shadow" in the file is in the doc comment, which is correct — the
-  // pane should have no shadow of its own. The check is for a shadow utility
-  // in a className, which would be a real one.
   assert.ok(
     !/shadow-(?:sm|md|lg|xl|2xl)/.test(pane),
     "the pane should have no shadow utility in its classes",

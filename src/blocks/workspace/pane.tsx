@@ -166,7 +166,7 @@ export function Pane({
          nowhere. */
       tabIndex={-1}
       className={cn(
-        "@container/pane flex min-h-0 min-w-0 flex-1 flex-col bg-background focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus-ring",
+        "@container/pane flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-background focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus-ring",
         className,
       )}
       onPointerDown={(event) => {
