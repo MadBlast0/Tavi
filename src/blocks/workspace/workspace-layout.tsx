@@ -37,8 +37,8 @@ import { isWorkspaceShortcutBlocked, nextPaneId as nextVisiblePaneId, paneForTog
 import { parsePaneLocalState, serializePaneLocalState } from "@/lib/pane-state-transfer"
 import { isDockBackToOriginalPaneTarget } from "@/lib/pane-window-protocol"
 import { conversation, loadConversation } from "@/lib/conversation"
-import { findChat } from "@/lib/chats"
-import { findSession } from "@/lib/sessions"
+import { findChat, onChatsChanged } from "@/lib/chats"
+import { findSession, onSessionsChanged } from "@/lib/sessions"
 import { fromStoredTurns } from "@/lib/turns"
 
 const EDGES = ["left", "right", "top", "bottom", "center"] as const
@@ -632,6 +632,23 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
     registerPointerSessionDrop(handleSessionDrop)
     return () => registerPointerSessionDrop(undefined)
   }, [handleSessionDrop])
+  React.useEffect(() => {
+    if (disabled) return
+    const pruneDeletedSessions = () => {
+      for (const pane of getWorkspaceSnapshot().panes) {
+        const sessionId = pane.context?.sessionId
+        if (!sessionId) continue
+        if (pane.type === "chat" && !findChat(sessionId)) removePane(pane.id)
+        else if (pane.type === "code-session" && !findSession(sessionId)) removePane(pane.id)
+      }
+    }
+    const stopChats = onChatsChanged(pruneDeletedSessions)
+    const stopSessions = onSessionsChanged(pruneDeletedSessions)
+    return () => {
+      stopChats()
+      stopSessions()
+    }
+  }, [disabled])
   React.useEffect(() => {
     if (maximizedPaneId && !panes.some((pane) => pane.id === maximizedPaneId)) setMaximizedPaneId(null)
   }, [maximizedPaneId, panes])

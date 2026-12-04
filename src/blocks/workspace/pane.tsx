@@ -189,7 +189,9 @@ export function Pane({
         onFocus?.()
       }}
       onFocusCapture={(event) => {
-        if ((event.target as HTMLElement).closest("[data-slot='pane-content'], [data-slot='pane-header']")) onFocus?.()
+        const target = event.target as HTMLElement
+        if (target.closest("[data-pane-close]")) return
+        if (target.closest("[data-slot='pane-content'], [data-slot='pane-header']")) onFocus?.()
       }}
     >
       <div
@@ -281,6 +283,7 @@ export function Pane({
           ) : null}
           {onClose ? (
             <TooltipIconButton
+              data-pane-close=""
               tooltip="Close"
               size="icon-xs"
               draggable={false}
