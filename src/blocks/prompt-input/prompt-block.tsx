@@ -2557,17 +2557,17 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
             const thread = side === "chat" ? findChat(id) : findSession(id)
             if (!thread) return null
             return (
-              <ThreadBridgeProvider listenForOpenThread={false}>
+              <ThreadBridgeProvider key={`${side}:${id}`} listenForOpenThread={false}>
                 <ComposerVariantProvider key={side} initialVariant={side}>
-                  <PromptBlock embeddedSession={{ side, id }} />
+                  <PromptBlock key={`${side}:${id}`} embeddedSession={{ side, id }} />
                 </ComposerVariantProvider>
               </ThreadBridgeProvider>
             )
           }}
           renderDraftSession={(side, paneId) => (
-            <ThreadBridgeProvider listenForOpenThread={false}>
+            <ThreadBridgeProvider key={`draft:${side}:${paneId}`} listenForOpenThread={false}>
               <ComposerVariantProvider key={side} initialVariant={side}>
-                <PromptBlock embeddedSession={{ side, id: "", paneId }} />
+                <PromptBlock key={`draft:${side}:${paneId}`} embeddedSession={{ side, id: "", paneId }} />
               </ComposerVariantProvider>
             </ThreadBridgeProvider>
           )}
