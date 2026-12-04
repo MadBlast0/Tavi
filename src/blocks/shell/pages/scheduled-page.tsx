@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ClockIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { ClockIcon, PlusIcon, TrashIcon } from "lucide-react"
 
 import { Button } from "@/components/button"
 import { Input } from "@/components/input"
@@ -153,7 +153,7 @@ export function ScheduledPage() {
                     aria-label={`Delete ${item.name}`}
                     onClick={() => removeItem(item.id)}
                   >
-                    <Trash2Icon className="size-3.5" />
+                    <TrashIcon className="size-3.5" />
                   </Button>
                 </div>
               </div>

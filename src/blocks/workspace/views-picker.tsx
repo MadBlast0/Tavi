@@ -12,8 +12,21 @@ import { PANE_REGISTRY } from "./pane-registry"
 import { WORKSPACE_SHORTCUTS } from "./workspace-shortcuts"
 import { MAX_VISIBLE_PANES, addPane, useWorkspace, type PaneInstanceId } from "@/lib/workspace-state"
 
+const ViewsPickerAddContext = React.createContext<((id: string) => boolean | void) | undefined>(undefined)
+
+export function ViewsPickerProvider({
+  onAdd,
+  children,
+}: {
+  onAdd: (id: string) => boolean | void
+  children: React.ReactNode
+}) {
+  return <ViewsPickerAddContext.Provider value={onAdd}>{children}</ViewsPickerAddContext.Provider>
+}
+
 /** Claude-style compact view launcher with common tools one click away. */
 export function ViewsPicker({ paneId, className }: { paneId?: PaneInstanceId; className?: string }) {
+  const onAdd = React.useContext(ViewsPickerAddContext)
   const [narrow, setNarrow] = React.useState(false)
   const narrowRef = React.useRef(false)
   const rootRef = React.useRef<HTMLDivElement>(null)
@@ -40,6 +53,7 @@ export function ViewsPicker({ paneId, className }: { paneId?: PaneInstanceId; cl
   const add = (id: string) => {
     const duplicate = PANE_REGISTRY.get(id)?.allowDuplicate === false && panes.some((pane) => pane.type === id)
     if (!canAdd || duplicate) return
+    if (onAdd?.(id) === true) return
     addPane(id, { anchorPaneId: paneId })
   }
   const viewLabel = (id: string) => id === "file-explorer" ? "Files" : PANE_TYPES.find((type) => type.id === id)?.label ?? id

@@ -1,9 +1,17 @@
 "use client"
 
 import * as React from "react"
-import { PanelLeftIcon } from "lucide-react"
+import { Columns2Icon, PanelLeftIcon } from "lucide-react"
 
 import { SidebarTrigger } from "@/components/sidebar"
+import { TooltipIconButton } from "@/components/tooltip-icon-button"
+import { useComposerVariant } from "@/blocks/prompt-input/composer-variant"
+import { ViewsPicker, ViewsPickerProvider } from "@/blocks/workspace/views-picker"
+import { findChat } from "@/lib/chats"
+import { shownConversation } from "@/lib/conversation"
+import { findSession } from "@/lib/sessions"
+import { addPane, MAX_VISIBLE_PANES, useWorkspace } from "@/lib/workspace-state"
+import { useNavPage } from "./nav-page"
 import { AppMenu } from "./app-menu"
 import { WindowControls } from "./window-controls"
 
@@ -34,6 +42,46 @@ import { WindowControls } from "./window-controls"
  * title bar beside the content they control.
  */
 export function TitleBar() {
+  const { variant } = useComposerVariant()
+  const { page } = useNavPage()
+  const { panes, activePaneId } = useWorkspace()
+
+  const ensureSessionPane = React.useCallback(() => {
+    const type = variant === "code" ? "code-session" : "chat"
+    const currentId = shownConversation()
+    const thread = currentId
+      ? variant === "code"
+        ? findSession(currentId)
+        : findChat(currentId)
+      : undefined
+    return addPane(type, {
+      title: thread?.title,
+      context: currentId ? { sessionId: currentId } : undefined,
+    })
+  }, [variant])
+
+  const onOpenViewFromTitleBar = React.useCallback(
+    (id: string) => {
+      if (panes.length > 0) return false
+      const sessionPane = ensureSessionPane()
+      if (!sessionPane) return false
+      addPane(id, { anchorPaneId: sessionPane.id })
+      return true
+    },
+    [panes.length, ensureSessionPane],
+  )
+
+  const onOpenParallelSession = React.useCallback(() => {
+    if (panes.length >= MAX_VISIBLE_PANES) return
+    const type = variant === "code" ? "code-session" : "chat"
+    if (panes.length === 0) {
+      const first = ensureSessionPane()
+      if (first) addPane(type, { anchorPaneId: first.id })
+      return
+    }
+    addPane(type, { anchorPaneId: activePaneId ?? undefined })
+  }, [panes.length, variant, ensureSessionPane, activePaneId])
+
   return (
     <div className="absolute inset-x-0 top-0 z-30 flex h-(--shell-top-bar-h) items-center">
       <div className="flex shrink-0 items-center gap-0.5 px-1.5">
@@ -76,6 +124,25 @@ export function TitleBar() {
           region, and a click on one of them is a click and not the start of a
           move. */}
       <div data-tauri-drag-region className="h-full min-w-0 flex-1" />
+
+      {page === "session" ? (
+        <div className="flex shrink-0 items-center gap-0.5 px-1">
+          {panes.length === 0 ? (
+            <ViewsPickerProvider onAdd={onOpenViewFromTitleBar}>
+              <ViewsPicker className="hidden sm:flex items-center gap-0.5" />
+            </ViewsPickerProvider>
+          ) : null}
+          <TooltipIconButton
+            tooltip="Open parallel session"
+            size="icon-xs"
+            className="size-7"
+            disabled={panes.length >= MAX_VISIBLE_PANES}
+            onClick={onOpenParallelSession}
+          >
+            <Columns2Icon className="size-4" />
+          </TooltipIconButton>
+        </div>
+      ) : null}
 
       <WindowControls />
     </div>

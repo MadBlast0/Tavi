@@ -6,7 +6,7 @@ import {
   FolderOpenIcon,
   FolderPlusIcon,
   MessageSquarePlusIcon,
-  Trash2Icon,
+  TrashIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/button"
@@ -14,15 +14,15 @@ import { useComposerVariant } from "@/blocks/prompt-input/composer-variant"
 import { useNewThread, useThreadBridge } from "@/blocks/prompt-input/thread-bridge"
 import { useNavPage } from "@/blocks/shell/nav-page"
 import { PageShell } from "./page-shell"
-import { supportsDirectoryPicker } from "@/lib/fs-access"
-import { isDesktopApp } from "@/lib/desktop"
-import { listSessions, onSessionsChanged, type StoredSession } from "@/lib/sessions"
 import {
+  canPickWorkspace,
   forgetWorkspace,
   listWorkspaces,
   pickWorkspace,
   type Workspace,
 } from "@/lib/workspace"
+
+import { listSessions, onSessionsChanged, type StoredSession } from "@/lib/sessions"
 
 export function ProjectsPage() {
   const { setPage } = useNavPage()
@@ -35,7 +35,7 @@ export function ProjectsPage() {
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
 
-  const canPick = isDesktopApp() || supportsDirectoryPicker()
+  const canPick = canPickWorkspace()
 
   const refresh = React.useCallback(async () => {
     try {
@@ -172,7 +172,7 @@ export function ProjectsPage() {
                     aria-label={`Remove ${ws.name}`}
                     onClick={() => void onRemove(ws.id)}
                   >
-                    <Trash2Icon className="size-3.5" />
+                    <TrashIcon className="size-3.5" />
                   </Button>
                 </div>
 

@@ -7,7 +7,7 @@ import {
   PlusIcon,
   SearchIcon,
   ShapesIcon,
-  Trash2Icon,
+  TrashIcon,
 } from "lucide-react"
 
 import { Button } from "@/components/button"
@@ -195,7 +195,7 @@ export function ArtifactsPage() {
                     aria-label="Delete artifact"
                     onClick={() => deleteArtifact(selected.id)}
                   >
-                    <Trash2Icon className="size-3.5" />
+                    <TrashIcon className="size-3.5" />
                   </Button>
                 </div>
               </div>

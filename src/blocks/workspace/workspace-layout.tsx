@@ -68,6 +68,7 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
     maximized: maximizedPaneId === pane.id,
     moveTargets: panes.filter((candidate) => candidate.id !== pane.id).map((candidate) => ({ id: candidate.id, title: paneTitleFor(candidate.type, candidate.title) })),
     onMoveTo: (targetId: PaneInstanceId) => dockPane(pane.id, targetId, "center"),
+    onMoveBeside: (targetId: PaneInstanceId, edge: "left" | "right" | "top" | "bottom") => dockPane(pane.id, targetId, edge),
     onPopOut: isDesktopApp() ? () => onPopOut(pane) : undefined,
     popOutAvailable: isDesktopApp(),
     getDragPayload: (): WorkspaceNativeDragPayload => ({
@@ -93,7 +94,7 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
     if (sessionId) {
       const embedded = renderSession?.(side, sessionId)
       const content = embedded
-        ? <Pane id={pane.id} type={pane.type} title={paneTitleFor(pane.type, pane.title)} icon={PANE_TYPES.find((type) => type.id === pane.type)!.icon} active={createdActions.active} onClose={createdActions.onClose} onFocus={createdActions.onFocus} onSplit={createdActions.onSplit} onMaximize={createdActions.onMaximize} maximized={createdActions.maximized} onPopOut={createdActions.onPopOut} popOutAvailable={createdActions.popOutAvailable} moveTargets={createdActions.moveTargets} onMoveTo={createdActions.onMoveTo} showViewActions={pane.type === "code-session"} getDragPayload={createdActions.getDragPayload}>{embedded}</Pane>
+        ? <Pane id={pane.id} type={pane.type} title={paneTitleFor(pane.type, pane.title)} icon={PANE_TYPES.find((type) => type.id === pane.type)!.icon} active={createdActions.active} onClose={createdActions.onClose} onFocus={createdActions.onFocus} onSplit={createdActions.onSplit} onMaximize={createdActions.onMaximize} maximized={createdActions.maximized} onPopOut={createdActions.onPopOut} popOutAvailable={createdActions.popOutAvailable} moveTargets={createdActions.moveTargets} onMoveTo={createdActions.onMoveTo} onMoveBeside={createdActions.onMoveBeside} showViewActions={pane.type === "code-session"} getDragPayload={createdActions.getDragPayload}>{embedded}</Pane>
         : <StoredThreadPane pane={pane} actions={createdActions} onOpen={onOpenSession} />
       return <PaneDropTarget paneId={pane.id} onSessionDrop={onSessionDrop}>{content}</PaneDropTarget>
     }
@@ -118,6 +119,7 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
         popOutAvailable={createdActions.popOutAvailable}
         moveTargets={createdActions.moveTargets}
         onMoveTo={createdActions.onMoveTo}
+        onMoveBeside={createdActions.onMoveBeside}
         showViewActions={pane.type === "code-session"}
         getDragPayload={createdActions.getDragPayload}
       >

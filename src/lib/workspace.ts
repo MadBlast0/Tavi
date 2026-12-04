@@ -15,6 +15,7 @@
  * and forgets it, and does not know which kind it is holding.
  */
 
+import { supportsDirectoryPicker } from "./fs-access.ts";
 import {
   listWorkspaceEntries,
   listWorkspaces as listRustWorkspaces,
@@ -73,6 +74,9 @@ export type WorkspaceFile = {
   /** The browser's handle for it, on the website. */
   handle?: FileHandle
 }
+
+export const canPickWorkspace = (): boolean =>
+  isDesktopApp() || supportsDirectoryPicker()
 
 /** Every folder the app has been given access to, newest first. */
 export const listWorkspaces = async (): Promise<Workspace[]> => {

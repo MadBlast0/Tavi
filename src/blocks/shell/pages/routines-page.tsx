@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { PlusIcon, Trash2Icon, ZapIcon } from "lucide-react"
+import { PlusIcon, TrashIcon, ZapIcon } from "lucide-react"
 
 import { Button } from "@/components/button"
 import { Input } from "@/components/input"
@@ -131,7 +131,7 @@ export function RoutinesPage() {
                   aria-label={`Delete ${item.name}`}
                   onClick={() => removeRoutine(item.id)}
                 >
-                  <Trash2Icon className="size-3.5" />
+                  <TrashIcon className="size-3.5" />
                 </Button>
               </div>
               <Textarea

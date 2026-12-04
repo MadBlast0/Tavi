@@ -506,6 +506,9 @@ export const setShownConversation = (id: string | null): void => {
   onScreen = id
 }
 
+/** Returns the conversation currently shown on screen, if any. */
+export const shownConversation = (): string | null => onScreen
+
 /**
  * Fails a conversation before its request goes out.
  *

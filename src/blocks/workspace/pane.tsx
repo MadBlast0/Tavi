@@ -77,6 +77,7 @@ export function Pane({
   showViewActions,
   moveTargets = [],
   onMoveTo,
+  onMoveBeside,
 }: {
   /** The pane's unique instance id. */
   id?: string
@@ -116,6 +117,8 @@ export function Pane({
   moveTargets?: Array<{ id: string; title: string }>
   /** Moves this pane into another pane's tab group. */
   onMoveTo?: (targetId: string) => void
+  /** Docks this pane beside another pane on an edge (keyboard-accessible rearrangement). */
+  onMoveBeside?: (targetId: string, edge: Exclude<DockEdge, "center">) => void
 }) {
   /**
    * The compact threshold matches the view launchers' own. Below it the
@@ -238,6 +241,7 @@ export function Pane({
             popOutInMenu={!showPopOut}
             moveTargets={moveTargets}
             onMoveTo={onMoveTo}
+            onMoveBeside={onMoveBeside}
           />
           {onDockBack ? (
             <TooltipIconButton tooltip="Dock back to workspace" size="icon-xs" onClick={onDockBack}>
@@ -289,6 +293,7 @@ function PaneMenu({
   popOutInMenu,
   moveTargets,
   onMoveTo,
+  onMoveBeside,
 }: {
   onSplit?: (edge: DockEdge) => void
   onFocus?: () => void
@@ -301,6 +306,7 @@ function PaneMenu({
   popOutInMenu: boolean
   moveTargets: Array<{ id: string; title: string }>
   onMoveTo?: (targetId: string) => void
+  onMoveBeside?: (targetId: string, edge: Exclude<DockEdge, "center">) => void
 }) {
   return (
     <DropdownMenu>
@@ -317,13 +323,13 @@ function PaneMenu({
       <ChevronDownIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <PaneMenuItems onSplit={onSplit} onFocus={onFocus} onDockBack={onDockBack} onClose={onClose} onMaximize={onMaximize} maximized={maximized} onPopOut={onPopOut} popOutAvailable={popOutAvailable} popOutInMenu={popOutInMenu} moveTargets={moveTargets} onMoveTo={onMoveTo} />
+        <PaneMenuItems onSplit={onSplit} onFocus={onFocus} onDockBack={onDockBack} onClose={onClose} onMaximize={onMaximize} maximized={maximized} onPopOut={onPopOut} popOutAvailable={popOutAvailable} popOutInMenu={popOutInMenu} moveTargets={moveTargets} onMoveTo={onMoveTo} onMoveBeside={onMoveBeside} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
 }
 
-function PaneMenuItems({ onSplit, onFocus, onDockBack, onClose, onMaximize, maximized, onPopOut, popOutAvailable, popOutInMenu, moveTargets, onMoveTo }: {
+function PaneMenuItems({ onSplit, onFocus, onDockBack, onClose, onMaximize, maximized, onPopOut, popOutAvailable, popOutInMenu, moveTargets, onMoveTo, onMoveBeside }: {
   onSplit?: (edge: DockEdge) => void
   onFocus?: () => void
   onDockBack?: () => void
@@ -335,6 +341,7 @@ function PaneMenuItems({ onSplit, onFocus, onDockBack, onClose, onMaximize, maxi
   popOutInMenu: boolean
   moveTargets: Array<{ id: string; title: string }>
   onMoveTo?: (targetId: string) => void
+  onMoveBeside?: (targetId: string, edge: Exclude<DockEdge, "center">) => void
 }) {
   const apple = useIsApple()
   return <>
@@ -358,6 +365,26 @@ function PaneMenuItems({ onSplit, onFocus, onDockBack, onClose, onMaximize, maxi
                 <DropdownMenuItem key={target.id} onClick={() => onMoveTo(target.id)}>
                   {target.title}
                 </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ) : null}
+        {moveTargets.length > 0 && onMoveBeside ? (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              Move beside
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              {moveTargets.map((target) => (
+                <DropdownMenuSub key={target.id}>
+                  <DropdownMenuSubTrigger>{target.title}</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuItem onClick={() => onMoveBeside(target.id, "left")}>Left</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onMoveBeside(target.id, "right")}>Right</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onMoveBeside(target.id, "top")}>Above</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onMoveBeside(target.id, "bottom")}>Below</DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
               ))}
             </DropdownMenuSubContent>
           </DropdownMenuSub>
