@@ -145,19 +145,15 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
       className={cn(
         "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-(--pane-radius) [--pane-radius:2rem]",
         "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']",
-        "data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4",
-        "data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4",
-        "data-[drop-edge=center]:before:opacity-100",
+        "data-[drop-edge=left]:before:right-1/2 data-[drop-edge=right]:before:left-1/2",
+        "data-[drop-edge=top]:before:bottom-1/2 data-[drop-edge=bottom]:before:top-1/2",
         "data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100",
         "data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100",
       )}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("application/x-tavi-pane") || event.dataTransfer.types.includes("application/x-tavi-tab") || event.dataTransfer.types.includes("application/x-tavi-session")) {
           event.preventDefault()
-          const box = event.currentTarget.getBoundingClientRect()
-          const x = (event.clientX - box.left) / box.width
-          const y = (event.clientY - box.top) / box.height
-          event.currentTarget.dataset.dropEdge = x < 0.2 ? "left" : x > 0.8 ? "right" : y < 0.2 ? "top" : y > 0.8 ? "bottom" : "center"
+          event.currentTarget.dataset.dropEdge = dropEdge(event)
         }
       }}
       onDragLeave={(event) => {
@@ -169,10 +165,7 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
         if (!draggedId && !sessionData) return
         event.preventDefault()
         delete event.currentTarget.dataset.dropEdge
-        const box = event.currentTarget.getBoundingClientRect()
-        const x = (event.clientX - box.left) / box.width
-        const y = (event.clientY - box.top) / box.height
-        const edge = x < 0.2 ? "left" : x > 0.8 ? "right" : y < 0.2 ? "top" : y > 0.8 ? "bottom" : "center"
+        const edge = dropEdge(event)
         if (draggedId) dockPane(draggedId, pane.id, edge)
         if (sessionData) {
           try {
@@ -191,17 +184,21 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
   )
 }
 
-function dropEdge(event: React.DragEvent<HTMLElement>): "left" | "right" | "top" | "bottom" | "center" {
-  const box = event.currentTarget.getBoundingClientRect()
-  const x = box.width > 0 ? (event.clientX - box.left) / box.width : 0.5
-  const y = box.height > 0 ? (event.clientY - box.top) / box.height : 0.5
-  return x < 0.2 ? "left" : x > 0.8 ? "right" : y < 0.2 ? "top" : y > 0.8 ? "bottom" : "center"
+function nativeDropEdge(rect: DOMRect, x: number, y: number): "left" | "right" | "top" | "bottom" {
+  const px = rect.width > 0 ? Math.min(1, Math.max(0, (x - rect.left) / rect.width)) : 0.5
+  const py = rect.height > 0 ? Math.min(1, Math.max(0, (y - rect.top) / rect.height)) : 0.5
+  const distances: Array<["left" | "right" | "top" | "bottom", number]> = [
+    ["left", px],
+    ["right", 1 - px],
+    ["top", py],
+    ["bottom", 1 - py],
+  ]
+  distances.sort((a, b) => a[1] - b[1])
+  return distances[0][0]
 }
 
-function nativeDropEdge(rect: DOMRect, x: number, y: number): "left" | "right" | "top" | "bottom" | "center" {
-  const px = rect.width > 0 ? (x - rect.left) / rect.width : 0.5
-  const py = rect.height > 0 ? (y - rect.top) / rect.height : 0.5
-  return px < 0.2 ? "left" : px > 0.8 ? "right" : py < 0.2 ? "top" : py > 0.8 ? "bottom" : "center"
+function dropEdge(event: React.DragEvent<HTMLElement>): "left" | "right" | "top" | "bottom" {
+  return nativeDropEdge(event.currentTarget.getBoundingClientRect(), event.clientX, event.clientY)
 }
 
 function PaneDropTarget({ paneId, onSessionDrop, children }: {
@@ -212,7 +209,7 @@ function PaneDropTarget({ paneId, onSessionDrop, children }: {
   return <div
     data-pane-drop-target={paneId}
     data-pane-drop-kind="pane"
-    className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-(--pane-radius) [--pane-radius:2rem]", "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']", "data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4", "data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4", "data-[drop-edge=center]:before:opacity-100 data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100")}
+    className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-(--pane-radius) [--pane-radius:2rem]", "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']", "data-[drop-edge=left]:before:right-1/2 data-[drop-edge=right]:before:left-1/2", "data-[drop-edge=top]:before:bottom-1/2 data-[drop-edge=bottom]:before:top-1/2", "data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100")}
     onDragOver={(event) => {
       if (["application/x-tavi-pane", "application/x-tavi-tab", "application/x-tavi-session"].some((type) => event.dataTransfer.types.includes(type))) {
         event.preventDefault()
@@ -444,10 +441,10 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
         if (!drag) return
         const point = await workspaceDropPoint(event.position)
         if (revision !== nativeOverRevision.current || nativeDragRef.current?.dragId !== drag.dragId) return
-        const target = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("[data-pane-drop-target]")
+        const target = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>("[data-pane-drop-target]:not([data-pane-drop-scope])")
         clearMarkers()
         if (target) {
-          const edge = target.dataset.paneDropKind === "workspace" ? "center" : nativeDropEdge(target.getBoundingClientRect(), point.x, point.y)
+          const edge = nativeDropEdge(target.getBoundingClientRect(), point.x, point.y)
           nativeTargetRef.current = { element: target, edge, dragId: drag.dragId }
           target.dataset.nativeDropEdge = edge
           target.dataset.dropEdge = edge
@@ -659,7 +656,7 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
   const render = React.useCallback((id: PaneInstanceId) => renderPane(panes, id, activeSessionId, openSession, handleSessionDrop, renderSession, renderDraftSession, maximizedPaneId, activePaneId, toggleMaximize, poppedOutIds.has(id), handleDockBack, handlePopOut, handleClosePane, snapshot.paneState), [panes, activeSessionId, openSession, handleSessionDrop, renderSession, renderDraftSession, maximizedPaneId, activePaneId, toggleMaximize, poppedOutIds, handleDockBack, handlePopOut, handleClosePane, snapshot.paneState])
 
   if (disabled) return <>{children}</>
-  if (panes.length === 0) return <div data-slot="workspace-layout" data-pane-drop-target="" data-pane-drop-kind="workspace" role="region" aria-label="Workspace" tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-[''] data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4 data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4 data-[drop-edge=center]:before:opacity-100 data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100 focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-[-2px]" onDragOver={(event) => {
+  if (panes.length === 0) return <div data-slot="workspace-layout" data-pane-drop-target="" data-pane-drop-kind="workspace" role="region" aria-label="Workspace" tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-[''] data-[drop-edge=left]:before:right-1/2 data-[drop-edge=right]:before:left-1/2 data-[drop-edge=top]:before:bottom-1/2 data-[drop-edge=bottom]:before:top-1/2 data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100 focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-[-2px]" onDragOver={(event) => {
     if (event.dataTransfer.types.includes("application/x-tavi-session")) {
       event.preventDefault()
       event.currentTarget.dataset.dropEdge = dropEdge(event)

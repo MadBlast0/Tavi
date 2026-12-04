@@ -41,13 +41,23 @@ export function registerPointerSessionDrop(handler: SessionDropHandler | undefin
   sessionDropHandler = handler
 }
 
+function nearestSideEdge(rect: DOMRect, x: number, y: number): Exclude<DockEdge, "center"> {
+  const px = rect.width > 0 ? Math.min(1, Math.max(0, (x - rect.left) / rect.width)) : 0.5
+  const py = rect.height > 0 ? Math.min(1, Math.max(0, (y - rect.top) / rect.height)) : 0.5
+  const distances: Array<[Exclude<DockEdge, "center">, number]> = [
+    ["left", px],
+    ["right", 1 - px],
+    ["top", py],
+    ["bottom", 1 - py],
+  ]
+  distances.sort((a, b) => a[1] - b[1])
+  return distances[0][0]
+}
+
 function edgeForTarget(target: HTMLElement, x: number, y: number): DockEdge {
   const kind = target.dataset.paneDropKind
   if (kind === "tab") return "center"
-  const box = target.getBoundingClientRect()
-  const px = box.width > 0 ? (x - box.left) / box.width : 0.5
-  const py = box.height > 0 ? (y - box.top) / box.height : 0.5
-  return px < 0.2 ? "left" : px > 0.8 ? "right" : py < 0.2 ? "top" : py > 0.8 ? "bottom" : "center"
+  return nearestSideEdge(target.getBoundingClientRect(), x, y)
 }
 
 function clearDropMarkers(): void {
@@ -105,13 +115,17 @@ export function beginPointerDrag(
       ghost.style.left = `${moveEvent.clientX + 12}px`
       ghost.style.top = `${moveEvent.clientY + 12}px`
     }
-    const hit = document
-      .elementFromPoint(moveEvent.clientX, moveEvent.clientY)
-      ?.closest<HTMLElement>("[data-pane-drop-target]") ?? null
     const expectedScope = payload.scope ?? "root"
-    const hitScope = hit?.dataset.paneDropScope ?? "root"
+    const targetSelector =
+      expectedScope === "root"
+        ? "[data-pane-drop-target]:not([data-pane-drop-scope])"
+        : `[data-pane-drop-target][data-pane-drop-scope="${CSS.escape(expectedScope)}"]`
+    const hit =
+      document
+        .elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+        ?.closest<HTMLElement>(targetSelector) ?? null
     clearDropMarkers()
-    if (hit && hitScope === expectedScope) {
+    if (hit) {
       const edge = edgeForTarget(hit, moveEvent.clientX, moveEvent.clientY)
       const targetId = hit.dataset.paneDropTarget ?? ""
       if (payload.kind !== "session") {

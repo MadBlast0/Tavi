@@ -83,9 +83,9 @@ export function SessionToolDock({
           className={cn(
             "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-(--pane-radius) [--pane-radius:1.5rem]",
             "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']",
-            "data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4",
-            "data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4",
-            "data-[drop-edge=center]:before:opacity-100 data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100",
+            "data-[drop-edge=left]:before:right-1/2 data-[drop-edge=right]:before:left-1/2",
+            "data-[drop-edge=top]:before:bottom-1/2 data-[drop-edge=bottom]:before:top-1/2",
+            "data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100",
           )}
         >
           {registration.render(pane.id, actions)}
