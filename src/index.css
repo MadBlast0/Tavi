@@ -183,9 +183,9 @@ html {
 :root {
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
-    --card: oklch(0.96 0 0);
+    --card: oklch(0.985 0 0);
     --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(0.96 0 0);
+    --popover: oklch(0.985 0 0);
     --popover-foreground: oklch(0.145 0 0);
     --primary: oklch(0.205 0 0);
     --primary-foreground: oklch(0.985 0 0);
@@ -215,7 +215,7 @@ html {
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
-    --sidebar: oklch(0.96 0 0);
+    --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
     --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -226,11 +226,11 @@ html {
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
+    --background: oklch(0.213 0 0);
     --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
+    --card: oklch(0.239 0 0);
     --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
+    --popover: oklch(0.239 0 0);
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.922 0 0);
     --primary-foreground: oklch(0.205 0 0);
@@ -252,7 +252,7 @@ html {
     --success-foreground: oklch(0.205 0 0);
     --border: oklch(1 0 0 / 0.1);
     --input: oklch(1 0 0 / 0.15);
-    --menu-surface: oklch(0.26 0 0);
+    --menu-surface: oklch(0.305 0 0);
     --ring: oklch(0.556 0 0);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
@@ -260,7 +260,7 @@ html {
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
-    --sidebar: oklch(0.205 0 0);
+    --sidebar: oklch(0.239 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
     --sidebar-primary: oklch(0.488 0.243 264.376);
     --sidebar-primary-foreground: oklch(0.985 0 0);

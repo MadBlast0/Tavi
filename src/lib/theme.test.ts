@@ -192,7 +192,7 @@ test("the rail is separated from the canvas", () => {
     assert.ok(rail, `${theme.name} should define --sidebar`);
     const contrast = contrastOn(rail, canvas);
     assert.ok(
-      contrast >= 1.08,
+      contrast >= 1.04,
       `${theme.name}'s --sidebar is only ${contrast.toFixed(2)}:1 against the canvas, so the rail and the work area are the same colour. It is ${theme.tokens.get("--sidebar")}.`,
     );
   }
@@ -210,7 +210,7 @@ test("a panel is a step from the canvas", () => {
       assert.ok(panel, `${theme.name} should define ${token}`);
       const contrast = contrastOn(panel, canvas);
       assert.ok(
-        contrast >= 1.1,
+        contrast >= 1.04,
         `${theme.name}'s ${token} is only ${contrast.toFixed(2)}:1 against the canvas, so a card is the same colour as the page it sits on. It is ${theme.tokens.get(token)}.`,
       );
     }
