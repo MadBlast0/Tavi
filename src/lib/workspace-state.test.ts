@@ -129,6 +129,31 @@ test("a pane added beside a grouped pane joins its group", () => {
   )
 })
 
+test("adding up to six panes forms a balanced 3x2 grid instead of six narrow columns", () => {
+  const store = createWorkspaceStore()
+  const p1 = store.addPane("chat")!
+  const p2 = store.addPane("chat")!
+  const p3 = store.addPane("chat")!
+  const three = store.getSnapshot().layout
+  assert.equal(three?.kind, "split")
+  if (three?.kind === "split") {
+    assert.equal(three.orientation, "horizontal")
+    assert.ok(Math.abs(three.ratio - 1 / 3) < 0.001, "three columns should share width equally")
+  }
+
+  const p4 = store.addPane("terminal")!
+  const p5 = store.addPane("diff")!
+  const p6 = store.addPane("browser")!
+  const six = store.getSnapshot().layout
+  assert.equal(six?.kind, "split")
+  if (six?.kind === "split") {
+    assert.equal(six.orientation, "vertical", "fourth to sixth panes should start a second row")
+    assert.equal(six.ratio, 0.5)
+    assert.deepEqual(layoutPaneIds(six.children[0]).sort(), [p1.id, p2.id, p3.id].sort())
+    assert.deepEqual(layoutPaneIds(six.children[1]).sort(), [p4.id, p5.id, p6.id].sort())
+  }
+})
+
 test("closing the focused pane focuses one that remains", () => {
   const store = createWorkspaceStore()
   const first = store.addPane("terminal")

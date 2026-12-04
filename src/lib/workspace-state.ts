@@ -637,6 +637,80 @@ const usedGroupIds = new Set<GroupId>()
  * The result is a new tree. Nothing is changed in place, so a caller that
  * does not like the answer can throw it away.
  */
+const rebalanceHorizontalRow = (
+  node: LayoutNode,
+): { node: LayoutNode; count: number } => {
+  if (node.kind === "pane" || node.kind === "group") {
+    return { node, count: 1 }
+  }
+  if (node.orientation === "vertical") {
+    return { node, count: 1 }
+  }
+  const left = rebalanceHorizontalRow(node.children[0])
+  const right = rebalanceHorizontalRow(node.children[1])
+  const count = left.count + right.count
+  return {
+    node: {
+      ...node,
+      ratio: left.count / count,
+      children: [left.node, right.node],
+    },
+    count,
+  }
+}
+
+const rightmostPaneId = (node: LayoutNode): PaneInstanceId => {
+  if (node.kind === "pane") return node.paneId
+  if (node.kind === "group") return node.activeTabId
+  return rightmostPaneId(node.children[1])
+}
+
+/**
+ * Splits or docks a new pane into a balanced grid (up to 3 columns per row,
+ * 2 rows for 6 panes) unless anchoring into an existing tab group.
+ */
+const placeAddedPane = (
+  current: LayoutNode,
+  instanceId: PaneInstanceId,
+  targetId: PaneInstanceId,
+): LayoutNode => {
+  if (groupOf(current, targetId)) {
+    return dockPaneInto(current, instanceId, targetId, "center") ?? current
+  }
+  if (current.kind === "split" && current.orientation === "vertical") {
+    const bottom = rebalanceHorizontalRow(current.children[1])
+    if (bottom.count < 3) {
+      const anchor = rightmostPaneId(bottom.node)
+      const nextBottom = dockPaneInto(bottom.node, instanceId, anchor, "right") ?? bottom.node
+      return {
+        ...current,
+        children: [current.children[0], rebalanceHorizontalRow(nextBottom).node],
+      }
+    }
+    const top = rebalanceHorizontalRow(current.children[0])
+    if (top.count < 3) {
+      const anchor = rightmostPaneId(top.node)
+      const nextTop = dockPaneInto(top.node, instanceId, anchor, "right") ?? top.node
+      return {
+        ...current,
+        children: [rebalanceHorizontalRow(nextTop).node, current.children[1]],
+      }
+    }
+    return dockPaneInto(current, instanceId, targetId, "right") ?? current
+  }
+  const row = rebalanceHorizontalRow(current)
+  if (row.count < 3) {
+    const next = dockPaneInto(row.node, instanceId, targetId, "right") ?? row.node
+    return rebalanceHorizontalRow(next).node
+  }
+  return {
+    kind: "split",
+    orientation: "vertical",
+    ratio: 0.5,
+    children: [row.node, { kind: "pane", paneId: instanceId }],
+  }
+}
+
 export const dockPaneInto = (
   layout: LayoutNode | null,
   paneId: PaneInstanceId,
@@ -861,11 +935,7 @@ export const createWorkspaceStore = (): WorkspaceStore => {
           ? activePaneId
           : layoutPaneIds(layout)[0])
         if (targetId) {
-          /* A pane in a group shares its place with its tabs. Splitting the
-             one pane would split the whole group, so a view added beside a
-             grouped pane joins that group and shows there. */
-          const edge = groupOf(layout, targetId) ? "center" : "right"
-          layout = dockPaneInto(layout, instance.id, targetId, edge) ?? layout
+          layout = placeAddedPane(layout, instance.id, targetId)
         }
       }
       activePaneId = instance.id
