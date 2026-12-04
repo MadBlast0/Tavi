@@ -22,7 +22,7 @@ test("malformed and unbounded transferred pane state is rejected", () => {
 
 test("pop-out metadata and dock-back events carry pane-instance state", () => {
   const layout = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "workspace-layout.tsx"), "utf8")
-  const window = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "pane-window.tsx"), "utf8")
+  const window = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "pane-window.tsx"), "utf8").replace(/\r\n/g, "\n")
   const stored = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "panes", "stored-thread-pane.tsx"), "utf8")
   assert.ok(layout.includes("paneState: serializePaneLocalState(snapshot.paneState[pane.id] ?? {})"))
   assert.ok(layout.includes("getDragPayload: (): WorkspaceNativeDragPayload"), "main-window panes should carry pane state when dragged")
@@ -40,7 +40,7 @@ test("pop-out metadata and dock-back events carry pane-instance state", () => {
 
 test("a popped-out pane stays open until the main workspace acknowledges dock-back", () => {
   const desktop = readFileSync(join(import.meta.dirname, "desktop.ts"), "utf8")
-  const window = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "pane-window.tsx"), "utf8")
+  const window = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "pane-window.tsx"), "utf8").replace(/\r\n/g, "\n")
   assert.ok(desktop.includes("PANE_DOCK_BACK_ACK_EVENT"), "dock-back needs a matching acknowledgement event")
   assert.ok(desktop.includes("payload.sourceWindow !== `pane-${payload.id}`"), "only the matching pane window may receive the acknowledgement")
   assert.ok(desktop.includes("accepted: accepted !== false"), "the main window must acknowledge only after its handler accepts the pane")
@@ -49,7 +49,7 @@ test("a popped-out pane stays open until the main workspace acknowledges dock-ba
 })
 
 test("a native close requested during a reply docks the pane when the reply becomes idle", () => {
-  const window = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "pane-window.tsx"), "utf8")
+  const window = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "pane-window.tsx"), "utf8").replace(/\r\n/g, "\n")
   assert.ok(window.includes("returnWhenIdle.current = true"), "a busy close should be queued, not discarded")
   assert.ok(window.includes("if (busy || !returnWhenIdle.current) return"), "queued close should wait for the synchronized reply status")
   assert.ok(window.includes("void dockBack()"), "the queued close should hand the pane back after the reply")
@@ -69,7 +69,7 @@ test("a synchronous dock-back handler failure sends a negative acknowledgement",
 
 test("a native pane window is revealed only after its dock-back handler is installed", () => {
   const desktop = readFileSync(join(import.meta.dirname, "desktop.ts"), "utf8")
-  const window = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "pane-window.tsx"), "utf8")
+  const window = readFileSync(join(import.meta.dirname, "..", "blocks", "workspace", "pane-window.tsx"), "utf8").replace(/\r\n/g, "\n")
   assert.ok(desktop.includes("visible: false"), "the title bar should not be available before setup")
   assert.ok(desktop.includes("const created = new Promise") && desktop.includes("await Promise.all([") && desktop.includes("await ready"), "creation should wait for both native creation and the ready signal")
   assert.ok(desktop.includes("await Promise.all([") && desktop.includes("window.onCloseRequested(") && desktop.includes("closeHandlerReady && paneHandlerReady"), "creation and the main close handler must be ready before reveal")

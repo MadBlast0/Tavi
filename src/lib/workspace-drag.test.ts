@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
 const SRC = join(import.meta.dirname, "..")
-const read = (...parts: string[]) => readFileSync(join(SRC, ...parts), "utf8")
+const read = (...parts: string[]) => readFileSync(join(SRC, ...parts), "utf8").replace(/\r\n/g, "\n")
 
 test("sidebar conversation rows carry their real id and side while dragging", () => {
   const source = read("blocks", "shell", "sidebar-nav.tsx")
