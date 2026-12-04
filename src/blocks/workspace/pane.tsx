@@ -283,7 +283,12 @@ export function Pane({
             <TooltipIconButton
               tooltip="Close"
               size="icon-xs"
-              onClick={onClose}
+              draggable={false}
+              onPointerDownCapture={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation()
+                onClose()
+              }}
             >
               <XIcon />
             </TooltipIconButton>
