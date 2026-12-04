@@ -3,6 +3,7 @@
 import * as React from "react"
 import {
   AlignLeftIcon,
+  ArchiveRestoreIcon,
   BugIcon,
   CircleAlertIcon,
   CodeIcon,
@@ -59,7 +60,9 @@ import {
 } from "@/lib/threads"
 import {
   clearConversationUnread,
+  setConversationArchived,
 } from "@/lib/conversations"
+import { Button } from "@/components/button"
 import {
   flushAnswers,
 } from "@/lib/partials"
@@ -2066,6 +2069,7 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
   })
 
   const send = async (message: PromptMessage) => {
+    if (isArchived) return
     const id = `${Date.now()}`
     const userTurn: Turn = { id: `${id}-user`, role: "user", message }
     const next: Turn[] = [...turns, userTurn]
@@ -2287,13 +2291,16 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
    */
   const loadThreadRef = React.useRef(loadThread)
   loadThreadRef.current = loadThread
+  const [threadRevision, bumpThreadRevision] = React.useReducer((n: number) => n + 1, 0)
   React.useEffect(() => {
     const check = () => {
-      const side = variant
-      const id = activeBySide[side]
-      if (!id) return
-      const record = side === "chat" ? findChat(id) : findSession(id)
-      if (!record) loadThreadRef.current(side, null)
+      bumpThreadRevision()
+      for (const side of SIDES) {
+        const id = activeBySide[side]
+        if (!id) continue
+        const record = side === "chat" ? findChat(id) : findSession(id)
+        if (!record) loadThreadRef.current(side, null)
+      }
     }
     const stopChats = onChatsChanged(check)
     const stopSessions = onSessionsChanged(check)
@@ -2301,7 +2308,14 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
       stopChats()
       stopSessions()
     }
-  }, [variant, activeBySide])
+  }, [activeBySide])
+
+  const activeThreadRecord = React.useMemo(() => {
+    void threadRevision
+    if (!shownId) return undefined
+    return variant === "code" ? findSession(shownId) : findChat(shownId)
+  }, [shownId, variant, threadRevision])
+  const isArchived = Boolean(activeThreadRecord?.archivedAt)
 
   /* The composer text is mirrored into a ref, because the idle rotation has to
      know whether the box is empty before it turns the starters over, and
@@ -2672,32 +2686,50 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
               {notice}
             </p>
           ) : null}
-          <PromptInput
-            status={status}
-            onSubmit={send}
-            onStop={stop}
-            onEditLast={() =>
-              lastUser?.role === "user" ? lastUser.message.text : undefined
-            }
-            upload={upload}
-            accept="image/*,.pdf,.txt,.md,.csv,.json,.ts,.tsx,.js,.jsx,.py,.go,.rs"
-            maxFileSize={10 * 1024 * 1024}
-            maxLength={8000}
-            composerContent={content}
-            onComposerContentChange={onContentChange}
-            layout={variant === "code" ? "expanded" : "auto"}
-            globalDrop
-            focusOnType
-          >
-            <PromptInputQueue />
-            {/* The two variants are not the same box at two sizes — Code adds an
-                inset wrapper, a tools row and a footer, and moves the model
-                picker and the context dial from below the composer up into the
-                action row. Each region that exists in only one variant is
-                mounted through AnimatePresence so it collapses and expands
-                instead of blinking, and `reducedMotion="user"` hands the whole
-                thing back to the OS setting rather than deciding for the user. */}
-            <MotionConfig reducedMotion="user">
+          {isArchived && shownId ? (
+            <div
+              data-slot="archived-session-lock"
+              className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 px-4 py-3"
+            >
+              <span className="text-sm text-muted-foreground">
+                This session is archived.
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void setConversationArchived(variant, shownId, false)}
+              >
+                <ArchiveRestoreIcon className="size-4" />
+                Unarchive
+              </Button>
+            </div>
+          ) : (
+            <PromptInput
+              status={status}
+              onSubmit={send}
+              onStop={stop}
+              onEditLast={() =>
+                lastUser?.role === "user" ? lastUser.message.text : undefined
+              }
+              upload={upload}
+              accept="image/*,.pdf,.txt,.md,.csv,.json,.ts,.tsx,.js,.jsx,.py,.go,.rs"
+              maxFileSize={10 * 1024 * 1024}
+              maxLength={8000}
+              composerContent={content}
+              onComposerContentChange={onContentChange}
+              layout={variant === "code" ? "expanded" : "auto"}
+              globalDrop
+              focusOnType
+            >
+              <PromptInputQueue />
+              {/* The two variants are not the same box at two sizes — Code adds an
+                  inset wrapper, a tools row and a footer, and moves the model
+                  picker and the context dial from below the composer up into the
+                  action row. Each region that exists in only one variant is
+                  mounted through AnimatePresence so it collapses and expands
+                  instead of blinking, and `reducedMotion="user"` hands the whole
+                  thing back to the OS setting rather than deciding for the user. */}
+              <MotionConfig reducedMotion="user">
               {/* Each variant-only region collapses and expands on its own. They
                   are separate AnimatePresence trees because a Fragment holding
                   several keyed children reads as one unkeyed child, which left
@@ -2813,7 +2845,8 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
                 setCloneState({ phase: "idle" })
               }}
             />
-          </PromptInput>
+            </PromptInput>
+          )}
         </div>
         {empty ? <div key="outro" className="flex-1" /> : null}
           </div>
@@ -2826,6 +2859,7 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
                   : activeBySide[variant] ?? `root:${variant}`
             }
             containerRef={mainRef}
+            disabled={isArchived}
           />
         </main>
         </WorkspaceLayout>

@@ -94,8 +94,9 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
     const sessionId = pane.context?.sessionId
     if (sessionId) {
       const embedded = renderSession?.(side, sessionId)
+      const isArchivedSession = Boolean((side === "chat" ? findChat(sessionId) : findSession(sessionId))?.archivedAt)
       const content = embedded
-        ? <Pane id={pane.id} type={pane.type} title={paneTitleFor(pane.type, pane.title)} icon={PANE_TYPES.find((type) => type.id === pane.type)!.icon} active={createdActions.active} onClose={createdActions.onClose} onFocus={createdActions.onFocus} onSplit={createdActions.onSplit} onMaximize={createdActions.onMaximize} maximized={createdActions.maximized} onPopOut={createdActions.onPopOut} popOutAvailable={createdActions.popOutAvailable} moveTargets={createdActions.moveTargets} onMoveTo={createdActions.onMoveTo} onMoveBeside={createdActions.onMoveBeside} showViewActions={pane.type === "code-session"} sessionKey={sessionId} getDragPayload={createdActions.getDragPayload}>{embedded}</Pane>
+        ? <Pane id={pane.id} type={pane.type} title={paneTitleFor(pane.type, pane.title)} icon={PANE_TYPES.find((type) => type.id === pane.type)!.icon} active={createdActions.active} onClose={createdActions.onClose} onFocus={createdActions.onFocus} onSplit={createdActions.onSplit} onMaximize={createdActions.onMaximize} maximized={createdActions.maximized} onPopOut={createdActions.onPopOut} popOutAvailable={createdActions.popOutAvailable} moveTargets={createdActions.moveTargets} onMoveTo={createdActions.onMoveTo} onMoveBeside={createdActions.onMoveBeside} showViewActions={pane.type === "code-session" && !isArchivedSession} sessionKey={sessionId} getDragPayload={createdActions.getDragPayload}>{embedded}</Pane>
         : <StoredThreadPane pane={pane} actions={createdActions} onOpen={onOpenSession} />
       return <PaneDropTarget paneId={pane.id} onSessionDrop={onSessionDrop}>{content}</PaneDropTarget>
     }

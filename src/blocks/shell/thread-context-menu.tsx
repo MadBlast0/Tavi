@@ -49,6 +49,14 @@ import {
   toggleMuteSession,
   togglePinSession,
 } from "@/lib/sessions"
+import {
+  forgetConversation,
+  isRunning,
+  stopConversation,
+  subscribeStatuses,
+} from "@/lib/conversation"
+import { clearSessionDock } from "@/lib/session-dock"
+import { getWorkspaceSnapshot, removePane } from "@/lib/workspace-state"
 import type { RailThread } from "./rail-thread"
 
 /** What the menu is acting on, and what it is doing about it. */
@@ -85,6 +93,11 @@ export function ThreadContextMenu({
 }) {
   const [pending, setPending] = React.useState<Pending>(null)
   const [draftTitle, setDraftTitle] = React.useState("")
+  const running = React.useSyncExternalStore(
+    subscribeStatuses,
+    () => isRunning(thread.id),
+    () => false,
+  )
 
   /**
    * The store that holds this thread.
@@ -123,7 +136,16 @@ export function ThreadContextMenu({
   }
 
   function commitDelete() {
-    if (pending?.kind === "delete") actions.remove(pending.thread.id)
+    if (pending?.kind === "delete") {
+      const id = pending.thread.id
+      stopConversation(id)
+      forgetConversation(id)
+      for (const pane of getWorkspaceSnapshot().panes) {
+        if (pane.context?.sessionId === id) removePane(pane.id)
+      }
+      clearSessionDock(id)
+      actions.remove(id)
+    }
     setPending(null)
   }
 
@@ -196,12 +218,18 @@ export function ThreadContextMenu({
               forgotten. The thread keeps its turns and can be brought back
               from the archived list. */}
           <ContextMenuItem
-            onClick={() =>
+            disabled={!thread.archivedAt && running}
+            onClick={() => {
+              if (!thread.archivedAt && isRunning(thread.id)) return
               actions.setArchived(thread.id, !thread.archivedAt)
-            }
+            }}
           >
             {thread.archivedAt ? <ArchiveRestoreIcon /> : <ArchiveIcon />}
-            {thread.archivedAt ? "Unarchive" : "Archive"}
+            {thread.archivedAt
+              ? "Unarchive"
+              : running
+                ? "Archive (stop task first)"
+                : "Archive"}
           </ContextMenuItem>
 
           {/* No ellipsis. It was there to signal that a dialog opens rather than

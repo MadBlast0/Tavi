@@ -19,9 +19,11 @@ import { PANE_REGISTRY, paneTitleFor } from "./pane-registry"
 export function SessionToolDock({
   sessionKey,
   containerRef,
+  disabled = false,
 }: {
   sessionKey: string
   containerRef: React.RefObject<HTMLElement | null>
+  disabled?: boolean
 }) {
   const { panes, layout, activePaneId, widthPercent, store } = useSessionDock(sessionKey)
   const [draggingWidth, setDraggingWidth] = React.useState<number | null>(null)
@@ -147,8 +149,12 @@ export function SessionToolDock({
       <aside
         data-slot="session-tool-dock"
         aria-label="Session tools"
+        aria-disabled={disabled ? "true" : undefined}
         style={{ width: `${activeWidth}%` }}
-        className="flex min-h-0 min-w-[240px] shrink-0 flex-col bg-card p-2 pl-0"
+        className={cn(
+          "flex min-h-0 min-w-[240px] shrink-0 flex-col bg-card p-2 pl-0",
+          disabled && "pointer-events-none opacity-60",
+        )}
       >
         <WorkspaceLayoutContext.Provider
           value={{

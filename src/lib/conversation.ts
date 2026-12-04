@@ -550,6 +550,8 @@ export const failConversation = (
  */
 export const startConversation = (options: ConversationStart): void => {
   const { id, turnId, request, write } = options
+  const threadRecord = write.side === "chat" ? findChat(id) : findSession(id)
+  if (threadRecord?.archivedAt) return
   const controller = new AbortController()
   runs.set(id, {
     id,

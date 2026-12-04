@@ -97,6 +97,11 @@ export function setSessionDockWidth(sessionKey: string, widthPercent: number): v
   publish()
 }
 
+export function clearSessionDock(sessionKey: string): void {
+  if (!entries.delete(sessionKey)) return
+  publish()
+}
+
 export function useSessionDock(sessionKey: string): SessionDockSnapshot & { store: WorkspaceStore } {
   const store = React.useMemo(() => getSessionDockStore(sessionKey), [sessionKey])
   const snapshot = React.useSyncExternalStore(
