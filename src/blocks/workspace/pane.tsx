@@ -28,7 +28,9 @@ import { startWorkspaceNativeDrag, type WorkspaceNativeDragPayload } from "@/lib
 import { formatHotkey, useIsApple } from "@/lib/hotkey"
 import { cn } from "@/lib/utils"
 import type { DockEdge, PaneInstance } from "@/lib/workspace-state"
-import { ViewsPicker } from "./views-picker"
+import { ViewsPicker, ViewsPickerProvider } from "./views-picker"
+import type { PaneTypeKey } from "./pane-types"
+import { openSessionTool } from "@/lib/session-dock"
 import { PaneTabStripContext } from "./layout/tab-strip-context"
 import { WORKSPACE_SHORTCUTS } from "./workspace-shortcuts"
 
@@ -76,6 +78,7 @@ export function Pane({
   maximized,
   getDragPayload,
   showViewActions,
+  sessionKey,
   moveTargets = [],
   onMoveTo,
   onMoveBeside,
@@ -114,6 +117,8 @@ export function Pane({
   getDragPayload?: () => WorkspaceNativeDragPayload
   /** Compact session tools shown in the session title bar. */
   showViewActions?: boolean
+  /** Session dock key for opening tools inside this session card. */
+  sessionKey?: string
   /** Other panes available for keyboard-accessible tab docking. */
   moveTargets?: Array<{ id: string; title: string }>
   /** Moves this pane into another pane's tab group. */
@@ -236,7 +241,17 @@ export function Pane({
               <Minimize2Icon />
             </TooltipIconButton>
           ) : null}
-          {showViewActions ? <ViewsPicker className="flex items-center gap-0.5" paneId={id} /> : null}
+          {showViewActions ? (
+            <ViewsPickerProvider
+              onAdd={(toolId) => {
+                if (!sessionKey) return false
+                openSessionTool(sessionKey, toolId as PaneTypeKey)
+                return true
+              }}
+            >
+              <ViewsPicker className="flex items-center gap-0.5" paneId={id} />
+            </ViewsPickerProvider>
+          ) : null}
           {showPopOut ? <TooltipIconButton tooltip="Pop out into its own window" size="icon-xs" onClick={onPopOut}><PictureInPicture2Icon /></TooltipIconButton> : null}
           <PaneMenu
             onSplit={onSplit}

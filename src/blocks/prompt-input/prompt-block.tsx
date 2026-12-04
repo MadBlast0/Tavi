@@ -251,6 +251,7 @@ import { GitPanel } from "./git-panel"
 import { ThreadBridgeProvider, useThreadBridge } from "./thread-bridge"
 import { WorkspaceHost } from "@/blocks/workspace/workspace-host"
 import { WorkspaceLayout } from "@/blocks/workspace/workspace-layout"
+import { SessionToolDock } from "@/blocks/workspace/session-tool-dock"
 import { addPane, dockPane, getWorkspaceSnapshot, setActivePane, setPaneContext, setPaneTitle, setPaneType } from "@/lib/workspace-state"
 import { cn } from "@/lib/utils"
 import { CloneRepositoryDialog, type CloneState } from "./clone-dialog"
@@ -754,6 +755,7 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
      each place has its own threads, its own model and its own composer. */
   const { variant, setVariant } = useComposerVariant()
   const isEmbeddedSessionPane = embeddedSession !== undefined
+  const mainRef = React.useRef<HTMLElement>(null)
 
   /**
    * The model and the effort each side remembers.
@@ -2538,8 +2540,10 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
           )}
         >
         <main
-          className="flex min-h-0 flex-1 flex-col"
+          ref={mainRef}
+          className="flex min-h-0 flex-1 flex-row overflow-hidden"
         >
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {empty ? (
             isEmbeddedSessionPane ? (
               embeddedSession?.id ? (
@@ -2793,6 +2797,17 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
           </PromptInput>
         </div>
         {empty ? <div key="outro" className="flex-1" /> : null}
+          </div>
+          <SessionToolDock
+            sessionKey={
+              embeddedSession?.id
+                ? embeddedSession.id
+                : embeddedSession?.paneId
+                  ? `pane:${embeddedSession.paneId}`
+                  : activeBySide[variant] ?? `root:${variant}`
+            }
+            containerRef={mainRef}
+          />
         </main>
         </WorkspaceLayout>
       </WorkspaceHost>

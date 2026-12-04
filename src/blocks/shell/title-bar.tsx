@@ -7,6 +7,8 @@ import { SidebarTrigger } from "@/components/sidebar"
 import { TooltipIconButton } from "@/components/tooltip-icon-button"
 import { useComposerVariant } from "@/blocks/prompt-input/composer-variant"
 import { ViewsPicker, ViewsPickerProvider } from "@/blocks/workspace/views-picker"
+import type { PaneTypeKey } from "@/blocks/workspace/pane-types"
+import { openSessionTool } from "@/lib/session-dock"
 import { findChat } from "@/lib/chats"
 import { shownConversation } from "@/lib/conversation"
 import { findSession } from "@/lib/sessions"
@@ -62,16 +64,15 @@ export function TitleBar() {
 
   const onOpenViewFromTitleBar = React.useCallback(
     (id: string) => {
-      if (panes.length === 0) {
-        const sessionPane = ensureSessionPane()
-        if (!sessionPane) return false
-        addPane(id, { anchorPaneId: sessionPane.id })
-        return true
-      }
-      addPane(id, { anchorPaneId: activePaneId ?? undefined })
+      const activePane = panes.find((pane) => pane.id === activePaneId)
+      const activeSessionKey =
+        activePane && (activePane.type === "chat" || activePane.type === "code-session")
+          ? (activePane.context?.sessionId ?? `pane:${activePane.id}`)
+          : (shownConversation() ?? `root:${variant}`)
+      openSessionTool(activeSessionKey, id as PaneTypeKey)
       return true
     },
-    [panes.length, ensureSessionPane, activePaneId],
+    [panes, activePaneId, variant],
   )
 
   const onOpenParallelSession = React.useCallback(() => {
