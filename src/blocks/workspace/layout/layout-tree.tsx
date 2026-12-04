@@ -56,12 +56,6 @@ type PaneRectSnapshot = {
   backgroundColor: string
 }
 
-type ClosingGhost = {
-  key: string
-  rect: PaneRectSnapshot
-  active: boolean
-}
-
 function LayoutMotionHost({
   node,
   maximizedPaneId,
@@ -73,16 +67,26 @@ function LayoutMotionHost({
 }) {
   const rootRef = React.useRef<HTMLDivElement>(null)
   const prevRectsRef = React.useRef<Map<string, PaneRectSnapshot>>(new Map())
-  const [ghosts, setGhosts] = React.useState<ClosingGhost[]>([])
 
   React.useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
+
+    const paneEls = Array.from(
+      root.querySelectorAll<HTMLElement>("[data-pane-drop-target]"),
+    ).filter((el) => el.closest("[data-layout-motion-root]") === root)
+
+    // Cancel any in-flight FLIP animations before measuring true layout rects.
+    for (const el of paneEls) {
+      for (const anim of el.getAnimations?.() ?? []) {
+        anim.cancel()
+      }
+    }
+
     const rootBox = root.getBoundingClientRect()
     const nextRects = new Map<string, PaneRectSnapshot>()
     const elements = new Map<string, HTMLElement>()
-    for (const el of root.querySelectorAll<HTMLElement>("[data-pane-drop-target]")) {
-      if (el.closest("[data-layout-motion-root]") !== root) continue
+    for (const el of paneEls) {
       const id = el.dataset.paneDropTarget
       if (!id) continue
       const box = el.getBoundingClientRect()
@@ -106,7 +110,9 @@ function LayoutMotionHost({
     const reducedMotion =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    if (reducedMotion || prevRects.size === 0) return
+    if (reducedMotion || prevRects.size === 0 || typeof Element.prototype.animate !== "function") {
+      return
+    }
 
     const cleanups: Array<() => void> = []
     for (const [id, el] of elements) {
@@ -127,71 +133,71 @@ function LayoutMotionHost({
           continue
         }
         el.style.transformOrigin = "top left"
-        el.style.transition = "none"
-        el.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`
-        void el.getBoundingClientRect()
-        const raf = window.requestAnimationFrame(() => {
-          el.style.transition = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)"
-          el.style.transform = "translate3d(0, 0, 0) scale(1, 1)"
-        })
-        const clear = () => {
-          el.style.transition = ""
-          el.style.transform = ""
+        const anim = el.animate(
+          [
+            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})` },
+            { transform: "translate3d(0, 0, 0) scale(1, 1)" },
+          ],
+          {
+            duration: 240,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          },
+        )
+        const cleanup = () => {
+          anim.cancel()
           el.style.transformOrigin = ""
         }
-        const timer = window.setTimeout(clear, 270)
-        el.addEventListener("transitionend", clear, { once: true })
-        cleanups.push(() => {
-          window.cancelAnimationFrame(raf)
-          window.clearTimeout(timer)
-          el.removeEventListener("transitionend", clear)
-        })
+        anim.addEventListener("finish", () => {
+          el.style.transformOrigin = ""
+        }, { once: true })
+        cleanups.push(cleanup)
       } else {
-        el.style.transition = "none"
-        el.style.opacity = "0"
-        el.style.transform = "scale(0.96)"
-        void el.getBoundingClientRect()
-        const raf = window.requestAnimationFrame(() => {
-          el.style.transition =
-            "transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out"
-          el.style.opacity = "1"
-          el.style.transform = "scale(1)"
-        })
-        const clear = () => {
-          el.style.transition = ""
-          el.style.opacity = ""
-          el.style.transform = ""
-        }
-        const timer = window.setTimeout(clear, 230)
-        cleanups.push(() => {
-          window.cancelAnimationFrame(raf)
-          window.clearTimeout(timer)
-        })
+        const anim = el.animate(
+          [
+            { opacity: 0, transform: "scale(0.96)" },
+            { opacity: 1, transform: "scale(1)" },
+          ],
+          {
+            duration: 200,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          },
+        )
+        cleanups.push(() => anim.cancel())
       }
     }
 
-    const closing: ClosingGhost[] = []
-    const stamp = Date.now()
     for (const [id, prev] of prevRects) {
-      if (!nextRects.has(id)) {
-        closing.push({ key: `${id}-${stamp}`, rect: prev, active: false })
+      if (nextRects.has(id)) continue
+      const ghost = document.createElement("div")
+      ghost.setAttribute("aria-hidden", "true")
+      ghost.className = "pointer-events-none absolute z-30"
+      Object.assign(ghost.style, {
+        left: `${prev.left}px`,
+        top: `${prev.top}px`,
+        width: `${prev.width}px`,
+        height: `${prev.height}px`,
+        borderRadius: prev.borderRadius,
+        backgroundColor: prev.backgroundColor,
+        cornerShape: "squircle",
+      })
+      root.appendChild(ghost)
+      const anim = ghost.animate(
+        [
+          { opacity: 0.9, transform: "scale(1)" },
+          { opacity: 0, transform: "scale(0.95)" },
+        ],
+        {
+          duration: 180,
+          easing: "ease-out",
+          fill: "forwards",
+        },
+      )
+      const removeGhost = () => {
+        anim.cancel()
+        ghost.remove()
       }
-    }
-    if (closing.length > 0) {
-      setGhosts((current) => [...current, ...closing])
-      const keys = new Set(closing.map((g) => g.key))
-      const raf = window.requestAnimationFrame(() => {
-        setGhosts((current) =>
-          current.map((g) => (keys.has(g.key) ? { ...g, active: true } : g)),
-        )
-      })
-      const timer = window.setTimeout(() => {
-        setGhosts((current) => current.filter((g) => !keys.has(g.key)))
-      }, 200)
-      cleanups.push(() => {
-        window.cancelAnimationFrame(raf)
-        window.clearTimeout(timer)
-      })
+      anim.addEventListener("finish", removeGhost, { once: true })
+      cleanups.push(removeGhost)
     }
 
     return () => {
@@ -202,25 +208,6 @@ function LayoutMotionHost({
   return (
     <div ref={rootRef} data-layout-motion-root="" className="relative flex min-h-0 min-w-0 flex-1">
       {children}
-      {ghosts.map((ghost) => (
-        <div
-          key={ghost.key}
-          aria-hidden="true"
-          style={{
-            left: ghost.rect.left,
-            top: ghost.rect.top,
-            width: ghost.rect.width,
-            height: ghost.rect.height,
-            borderRadius: ghost.rect.borderRadius,
-            backgroundColor: ghost.rect.backgroundColor,
-            cornerShape: "squircle",
-            opacity: ghost.active ? 0 : 0.9,
-            transform: ghost.active ? "scale(0.95)" : "scale(1)",
-            transition: "opacity 180ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",
-          } as React.CSSProperties}
-          className="pointer-events-none absolute z-30"
-        />
-      ))}
     </div>
   )
 }
