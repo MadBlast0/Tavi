@@ -24,6 +24,7 @@ import assert from "node:assert/strict"
 import {
   createWorkspaceStore,
   dockPaneInto,
+  wouldDockChange,
   layoutPaneIds,
   parsePersistedWorkspace,
   removePaneFromLayout,
@@ -725,4 +726,18 @@ test("a move keeps both panes' identities", () => {
   store.dockPane(b.id, a.id, "bottom")
   const ids = layoutPaneIds(store.getSnapshot().layout)
   assert.deepEqual(ids.sort(), [a.id, b.id].sort())
+})
+
+test("wouldDockChange rejects no-op edge drops and accepts real moves", () => {
+  const store = createWorkspaceStore()
+  const left = store.addPane("browser")!
+  const right = store.addPane("file-editor")!
+  const layout = store.getSnapshot().layout
+
+  assert.equal(wouldDockChange(layout, right.id, right.id, "center"), false, "dropping onto self is a no-op")
+  assert.equal(wouldDockChange(layout, right.id, left.id, "right"), false, "dropping right pane onto left pane's right edge is a no-op")
+  assert.equal(wouldDockChange(layout, left.id, right.id, "left"), false, "dropping left pane onto right pane's left edge is a no-op")
+  assert.equal(wouldDockChange(layout, right.id, left.id, "left"), true, "dropping right pane onto left pane's left edge swaps them")
+  assert.equal(wouldDockChange(layout, right.id, left.id, "top"), true, "dropping right pane onto left pane's top edge stacks them")
+  assert.equal(wouldDockChange(layout, right.id, left.id, "center"), true, "dropping right pane onto left pane's center groups them")
 })

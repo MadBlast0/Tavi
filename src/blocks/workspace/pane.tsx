@@ -27,7 +27,7 @@ import { beginPointerDrag, isPointerDragActive } from "./pointer-drag"
 import { startWorkspaceNativeDrag, type WorkspaceNativeDragPayload } from "@/lib/desktop"
 import { formatHotkey, useIsApple } from "@/lib/hotkey"
 import { cn } from "@/lib/utils"
-import type { DockEdge, PaneInstance } from "@/lib/workspace-state"
+import type { DockEdge, LayoutNode, PaneInstance } from "@/lib/workspace-state"
 import { ViewsPicker, ViewsPickerProvider } from "./views-picker"
 import type { PaneTypeKey } from "./pane-types"
 import { openSessionTool } from "@/lib/session-dock"
@@ -80,6 +80,7 @@ export function Pane({
   showViewActions,
   sessionKey,
   dragScope,
+  getDragLayout,
   onDragDock,
   moveTargets = [],
   onMoveTo,
@@ -123,6 +124,8 @@ export function Pane({
   sessionKey?: string
   /** Optional drag scope to isolate nested docks from the top-level grid. */
   dragScope?: string
+  /** Optional layout reader for filtering no-op drop previews. */
+  getDragLayout?: () => LayoutNode | null
   /** Optional dock handler for scoped nested docks. */
   onDragDock?: (paneId: string, targetId: string, edge: DockEdge) => boolean
   /** Other panes available for keyboard-accessible tab docking. */
@@ -195,7 +198,7 @@ export function Pane({
         draggable={Boolean(id)}
         onPointerDown={(event) => {
           if (!id || (event.target as HTMLElement).closest("button, input, textarea, select, a, [role='menuitem'], [role='tab']")) return
-          beginPointerDrag(event, { kind: "pane", paneId: id, label: title, scope: dragScope, onDock: onDragDock })
+          beginPointerDrag(event, { kind: "pane", paneId: id, label: title, scope: dragScope, getLayout: getDragLayout, onDock: onDragDock })
         }}
         onPointerDownCapture={() => onFocus?.()}
         onDragStart={(event) => {

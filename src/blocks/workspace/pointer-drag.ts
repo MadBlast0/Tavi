@@ -1,7 +1,15 @@
 "use client"
 
 import type * as React from "react"
-import { dockPane, reorderTab, type DockEdge, type PaneInstanceId } from "@/lib/workspace-state"
+import {
+  dockPane,
+  getWorkspaceSnapshot,
+  reorderTab,
+  wouldDockChange,
+  type DockEdge,
+  type LayoutNode,
+  type PaneInstanceId,
+} from "@/lib/workspace-state"
 
 export type PointerDragPayload =
   | {
@@ -9,6 +17,7 @@ export type PointerDragPayload =
       paneId: PaneInstanceId
       label: string
       scope?: string
+      getLayout?: () => LayoutNode | null
       onDock?: (paneId: PaneInstanceId, targetId: PaneInstanceId, edge: DockEdge) => boolean
       onReorderTab?: (paneId: PaneInstanceId, targetId: PaneInstanceId) => boolean
     }
@@ -34,7 +43,7 @@ export function registerPointerSessionDrop(handler: SessionDropHandler | undefin
 
 function edgeForTarget(target: HTMLElement, x: number, y: number): DockEdge {
   const kind = target.dataset.paneDropKind
-  if (kind === "workspace" || kind === "tab") return "center"
+  if (kind === "tab") return "center"
   const box = target.getBoundingClientRect()
   const px = box.width > 0 ? (x - box.left) / box.width : 0.5
   const py = box.height > 0 ? (y - box.top) / box.height : 0.5
@@ -104,6 +113,15 @@ export function beginPointerDrag(
     clearDropMarkers()
     if (hit && hitScope === expectedScope) {
       const edge = edgeForTarget(hit, moveEvent.clientX, moveEvent.clientY)
+      const targetId = hit.dataset.paneDropTarget ?? ""
+      if (payload.kind !== "session") {
+        const layout = payload.getLayout ? payload.getLayout() : getWorkspaceSnapshot().layout
+        if (!targetId || !wouldDockChange(layout, payload.paneId, targetId, edge)) {
+          currentTarget = null
+          currentEdge = null
+          return
+        }
+      }
       hit.dataset.dropEdge = edge
       currentTarget = hit
       currentEdge = edge

@@ -20,7 +20,7 @@ test("an empty workspace shows the existing landing content", () => {
 
 test("the empty workspace can receive a real session drag", () => {
   assert.ok(layout.includes('types.includes("application/x-tavi-session")'))
-  assert.ok(layout.includes('onSessionDrop?.(payload.side, payload.id, "", "center")'))
+  assert.ok(layout.includes('onSessionDrop?.(payload.side, payload.id, "", edge ?? "center")'))
 })
 
 test("the compact title-bar picker adds registered types and explains the six-view limit", () => {

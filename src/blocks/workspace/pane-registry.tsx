@@ -22,6 +22,7 @@ export type PaneActions = {
   onMoveTo?: (targetId: string) => void
   onMoveBeside?: (targetId: string, edge: Exclude<DockEdge, "center">) => void
   dragScope?: string
+  getDragLayout?: () => import("@/lib/workspace-state").LayoutNode | null
   onDragDock?: (paneId: string, targetId: string, edge: DockEdge) => boolean
   getDragPayload?: () => WorkspaceNativeDragPayload
 }

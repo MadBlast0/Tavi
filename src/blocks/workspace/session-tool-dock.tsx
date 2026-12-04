@@ -69,6 +69,7 @@ export function SessionToolDock({
           if (next) store.dockPane(next.id, pane.id, edge)
         },
         dragScope: sessionKey,
+        getDragLayout: () => store.getSnapshot().layout,
         onDragDock: store.dockPane,
       }
       return (

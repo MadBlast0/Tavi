@@ -2509,11 +2509,30 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
           onSessionDrop={(side, id, targetId, edge) => {
             const thread = side === "chat" ? findChat(id) : findSession(id)
             if (!thread) return false
-            if (!targetId) {
-              openThread(side, id)
-              return true
-            }
             const type = side === "chat" ? "chat" : "code-session"
+            if (!targetId) {
+              if (edge === "center") {
+                openThread(side, id)
+                return true
+              }
+              const currentId = activeBySide[variant]
+              if (currentId === id) {
+                openThread(side, id)
+                return true
+              }
+              const currentType = variant === "code" ? "code-session" : "chat"
+              const currentThread = currentId
+                ? (variant === "code" ? findSession(currentId) : findChat(currentId))
+                : undefined
+              const first = addPane(currentType, {
+                title: currentThread?.title,
+                context: currentId ? { sessionId: currentId } : undefined,
+              })
+              if (!first) return false
+              const second = addPane(type, { title: thread.title, context: { sessionId: id } })
+              if (!second) return false
+              return dockPane(second.id, first.id, edge)
+            }
             const existing = getWorkspaceSnapshot().panes.find((pane) => pane.context?.sessionId === id)
             if (existing) return existing.id === targetId || dockPane(existing.id, targetId, edge)
             const pane = addPane(type, { title: thread.title, context: { sessionId: id } })

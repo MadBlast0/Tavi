@@ -638,19 +638,20 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
   const render = React.useCallback((id: PaneInstanceId) => renderPane(panes, id, activeSessionId, openSession, handleSessionDrop, renderSession, renderDraftSession, maximizedPaneId, activePaneId, toggleMaximize, poppedOutIds.has(id), handleDockBack, handlePopOut, handleClosePane, snapshot.paneState), [panes, activeSessionId, openSession, handleSessionDrop, renderSession, renderDraftSession, maximizedPaneId, activePaneId, toggleMaximize, poppedOutIds, handleDockBack, handlePopOut, handleClosePane, snapshot.paneState])
 
   if (disabled) return <>{children}</>
-  if (panes.length === 0) return <div data-slot="workspace-layout" data-pane-drop-target="" data-pane-drop-kind="workspace" role="region" aria-label="Workspace" tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-[''] data-[drop-edge=center]:before:opacity-100 focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-[-2px]" onDragOver={(event) => {
+  if (panes.length === 0) return <div data-slot="workspace-layout" data-pane-drop-target="" data-pane-drop-kind="workspace" role="region" aria-label="Workspace" tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-[''] data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4 data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4 data-[drop-edge=center]:before:opacity-100 data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100 focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-[-2px]" onDragOver={(event) => {
     if (event.dataTransfer.types.includes("application/x-tavi-session")) {
       event.preventDefault()
-      event.currentTarget.dataset.dropEdge = "center"
+      event.currentTarget.dataset.dropEdge = dropEdge(event)
     }
   }} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) delete event.currentTarget.dataset.dropEdge }} onDrop={(event) => {
     const data = event.dataTransfer.getData("application/x-tavi-session")
     if (!data) return
     event.preventDefault()
+    const edge = event.currentTarget.dataset.dropEdge as ("left" | "right" | "top" | "bottom" | "center") | undefined
     delete event.currentTarget.dataset.dropEdge
     try {
       const payload = JSON.parse(data) as { id?: unknown; side?: unknown }
-      if (typeof payload.id === "string" && (payload.side === "chat" || payload.side === "code")) onSessionDrop?.(payload.side, payload.id, "", "center")
+      if (typeof payload.id === "string" && (payload.side === "chat" || payload.side === "code")) onSessionDrop?.(payload.side, payload.id, "", edge ?? "center")
     } catch { /* Ignore malformed session drags. */ }
   }}>{children}</div>
 

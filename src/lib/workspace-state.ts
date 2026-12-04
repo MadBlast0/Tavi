@@ -711,6 +711,18 @@ const placeAddedPane = (
   }
 }
 
+export const wouldDockChange = (
+  layout: LayoutNode | null,
+  paneId: PaneInstanceId,
+  targetPaneId: PaneInstanceId,
+  edge: DockEdge,
+): boolean => {
+  if (!layout || paneId === targetPaneId) return false
+  const next = dockPaneInto(layout, paneId, targetPaneId, edge)
+  if (!next) return false
+  return JSON.stringify(next) !== JSON.stringify(layout)
+}
+
 export const dockPaneInto = (
   layout: LayoutNode | null,
   paneId: PaneInstanceId,
