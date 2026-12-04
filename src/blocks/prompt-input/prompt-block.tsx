@@ -2574,7 +2574,7 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
         >
         <main
           ref={mainRef}
-          className="flex min-h-0 flex-1 flex-row overflow-hidden"
+          className="flex min-h-0 flex-1 flex-row overflow-hidden [container-type:size]"
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {empty ? (
