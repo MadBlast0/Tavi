@@ -79,7 +79,7 @@ export function SessionToolDock({
           data-pane-drop-kind="pane"
           data-pane-drop-scope={sessionKey}
           className={cn(
-            "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl",
+            "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-(--pane-radius) [--pane-radius:1.5rem]",
             "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']",
             "data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4",
             "data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4",

@@ -309,6 +309,9 @@ html {
   html {
     @apply font-sans;
     }
+  [class*="rounded-"]:not(.rounded-full) {
+    corner-shape: squircle;
+    }
 }
 
 /* ---------------------------------------------------------------------------

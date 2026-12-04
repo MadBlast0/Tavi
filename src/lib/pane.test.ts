@@ -94,8 +94,8 @@ test("the pane is a borderless floating rounded card", () => {
   // Floating rounded surface separated by gaps on the workspace backdrop,
   // with no outer border or shadow of its own.
   assert.ok(
-    pane.includes("rounded-2xl"),
-    "the pane should have rounded corners matching the work area",
+    pane.includes("rounded-(--pane-radius)"),
+    "the pane should have concentric rounded corners matching the work area",
   )
   assert.ok(
     !/shadow-(?:sm|md|lg|xl|2xl)/.test(pane),
