@@ -756,7 +756,7 @@ function PromptInputBody({
       data-layout={context.expanded ? "expanded" : "compact"}
       data-disabled={context.disabled ? "" : undefined}
       className={cn(
-        "group/composer relative flex min-w-0 cursor-text flex-wrap items-center gap-1 rounded-(--composer-radius) bg-input/30 in-data-[slot=prompt-input-inset]:[background:linear-gradient(color-mix(in_oklab,var(--input)_30%,transparent)_0_0),var(--background)] p-2 transition-shadow duration-150 ease-out-cubic data-morphing:overflow-clip data-shake:motion-safe:animate-button-shake motion-reduce:transition-none forced-colors:border data-disabled:cursor-not-allowed data-disabled:opacity-50",
+        "group/composer relative flex min-w-0 cursor-text flex-wrap items-center gap-1 rounded-(--composer-radius) bg-input/35 dark:bg-input/30 in-data-[slot=prompt-input-inset]:[background:linear-gradient(color-mix(in_oklab,var(--input)_35%,transparent)_0_0),var(--background)] dark:in-data-[slot=prompt-input-inset]:[background:linear-gradient(color-mix(in_oklab,var(--input)_30%,transparent)_0_0),var(--background)] p-2 transition-shadow duration-150 ease-out-cubic data-morphing:overflow-clip data-shake:motion-safe:animate-button-shake motion-reduce:transition-none forced-colors:border data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className
       )}
       onMouseDown={(event) => {
@@ -902,7 +902,7 @@ function PromptInputTextarea({
       aria-controls={context.menu?.listId}
       aria-activedescendant={context.menu?.activeId}
       className={cn(
-        "order-2 field-sizing-content max-h-52 min-h-9 min-w-0 flex-1 basis-0 resize-none bg-transparent px-2 py-1.5 text-base text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed group-data-[layout=expanded]/composer:order-1 group-data-[layout=expanded]/composer:basis-full group-data-[layout=expanded]/composer:pt-1 pointer-coarse:text-touch",
+        "order-2 field-sizing-content max-h-[min(24rem,45dvh)] min-h-9 min-w-0 flex-1 basis-0 resize-none bg-transparent px-2 py-1.5 text-base text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed group-data-[layout=expanded]/composer:order-1 group-data-[layout=expanded]/composer:basis-full group-data-[layout=expanded]/composer:pt-1 pointer-coarse:text-touch",
         className
       )}
       onChange={(event) => {

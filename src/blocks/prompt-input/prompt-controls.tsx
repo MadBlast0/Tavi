@@ -2558,7 +2558,7 @@ function PromptInputInset({
     <div
       data-slot="prompt-input-inset"
       className={cn(
-        "flex min-w-0 flex-col rounded-(--composer-radius-outer) bg-muted p-1.5 dark:bg-muted/60 forced-colors:border",
+        "flex min-w-0 flex-col rounded-(--composer-radius-outer) bg-muted/30 p-1.5 dark:bg-muted/35 forced-colors:border",
         className
       )}
       {...props}

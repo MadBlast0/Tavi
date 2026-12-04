@@ -2758,7 +2758,6 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
                     <PromptInputTextarea
                       autoFocus={!isEmbeddedSessionPane}
                       placeholder={placeholders[mode]}
-                      className="min-h-16"
                     />
                     <PromptInputActions>
                       {composerModel}
