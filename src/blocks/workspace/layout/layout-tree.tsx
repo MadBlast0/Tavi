@@ -6,6 +6,7 @@ import { XIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { updateLayout, type LayoutNode, type PaneInstanceId } from "@/lib/workspace-state"
 import { dockPane, reorderTab } from "@/lib/workspace-state"
+import { beginPointerDrag, isPointerDragActive } from "../pointer-drag"
 import { startWorkspaceNativeDrag } from "@/lib/desktop"
 import { PaneTabStripContext, type PaneTabStrip } from "./tab-strip-context"
 
@@ -508,10 +509,18 @@ function TabButton({
       tabIndex={active ? 0 : -1}
       data-active={active ? "" : undefined}
       draggable
+      onPointerDown={(event) => {
+        event.stopPropagation()
+        beginPointerDrag(event, { kind: "tab", paneId, label: title })
+      }}
       onDragStart={(event) => {
         /* The tab is drawn inside the pane's draggable header. Without this,
            the header would take the drag and the tab would never leave. */
         event.stopPropagation()
+        if (isPointerDragActive()) {
+          event.preventDefault()
+          return
+        }
         if (startWorkspaceNativeDrag(event.currentTarget, { kind: "tab", paneId }, event.nativeEvent)) return
         event.dataTransfer.setData("application/x-tavi-tab", paneId)
         event.dataTransfer.effectAllowed = "move"

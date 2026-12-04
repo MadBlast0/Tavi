@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/dropdown-menu"
 import { TooltipIconButton } from "@/components/tooltip-icon-button"
+import { beginPointerDrag, isPointerDragActive } from "./pointer-drag"
 import { startWorkspaceNativeDrag, type WorkspaceNativeDragPayload } from "@/lib/desktop"
 import { formatHotkey, useIsApple } from "@/lib/hotkey"
 import { cn } from "@/lib/utils"
@@ -181,8 +182,16 @@ export function Pane({
         data-slot="pane-header"
         data-drag-handle=""
         draggable={Boolean(id)}
+        onPointerDown={(event) => {
+          if (!id || (event.target as HTMLElement).closest("button, input, textarea, select, a, [role='menuitem'], [role='tab']")) return
+          beginPointerDrag(event, { kind: "pane", paneId: id, label: title })
+        }}
         onPointerDownCapture={() => onFocus?.()}
         onDragStart={(event) => {
+          if (isPointerDragActive()) {
+            event.preventDefault()
+            return
+          }
           if (!id || (event.target as HTMLElement).closest("button, input, textarea, select, a, [role='menuitem']")) {
             event.preventDefault()
             return

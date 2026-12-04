@@ -55,6 +55,7 @@ import { formatWhen } from "@/lib/threads"
 import type { Side } from "@/lib/sides"
 import { cn } from "@/lib/utils"
 import { startWorkspaceNativeDrag } from "@/lib/desktop"
+import { beginPointerDrag, isPointerDragActive } from "@/blocks/workspace/pointer-drag"
 import { addPane, dockPane, getWorkspaceSnapshot, MAX_VISIBLE_PANES, setActivePane, useWorkspace } from "@/lib/workspace-state"
 
 /**
@@ -457,7 +458,19 @@ function ThreadRow({
         className={THREAD}
         isActive={active}
         draggable
+        onPointerDown={(event) => {
+          beginPointerDrag(event, {
+            kind: "session",
+            id: thread.id,
+            side: thread.side,
+            label: thread.title,
+          })
+        }}
         onDragStart={(event) => {
+          if (isPointerDragActive()) {
+            event.preventDefault()
+            return
+          }
           if (startWorkspaceNativeDrag(event.currentTarget, { kind: "session", id: thread.id, side: thread.side }, event.nativeEvent)) return
           event.dataTransfer.setData("application/x-tavi-session", JSON.stringify({ id: thread.id, side: thread.side }))
           event.dataTransfer.effectAllowed = "copyMove"

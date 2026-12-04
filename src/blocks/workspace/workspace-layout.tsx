@@ -29,6 +29,7 @@ import type { LayoutNode, PaneInstance, PaneInstanceId, PaneLocalState } from "@
 import { LayoutTree, WorkspaceLayoutContext } from "./layout/layout-tree"
 import { PANE_REGISTRY, paneTitleFor } from "./pane-registry"
 import { Pane } from "./pane"
+import { registerPointerSessionDrop } from "./pointer-drag"
 import { PaneEmpty } from "./pane-states"
 import { PANE_TYPES } from "./pane-types"
 import { StoredThreadPane } from "./panes/stored-thread-pane"
@@ -625,6 +626,10 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
     setNotice(accepted === false ? "Six views are open. Close one before adding another." : null)
     return accepted
   }, [onSessionDrop])
+  React.useEffect(() => {
+    registerPointerSessionDrop(handleSessionDrop)
+    return () => registerPointerSessionDrop(undefined)
+  }, [handleSessionDrop])
   React.useEffect(() => {
     if (maximizedPaneId && !panes.some((pane) => pane.id === maximizedPaneId)) setMaximizedPaneId(null)
   }, [maximizedPaneId, panes])
