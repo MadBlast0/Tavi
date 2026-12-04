@@ -902,7 +902,7 @@ function PromptInputTextarea({
       aria-controls={context.menu?.listId}
       aria-activedescendant={context.menu?.activeId}
       className={cn(
-        "order-2 field-sizing-content max-h-[clamp(4lh,45cqh,30lh)] min-h-9 min-w-0 flex-1 basis-0 resize-none bg-transparent px-2 py-1.5 text-base text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed group-data-[layout=expanded]/composer:order-1 group-data-[layout=expanded]/composer:basis-full group-data-[layout=expanded]/composer:pt-1 pointer-coarse:text-touch",
+        "order-2 field-sizing-content max-h-[clamp(4lh,45cqh,25lh)] min-h-9 min-w-0 flex-1 basis-0 resize-none bg-transparent px-2 py-1.5 text-base text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed group-data-[layout=expanded]/composer:order-1 group-data-[layout=expanded]/composer:basis-full group-data-[layout=expanded]/composer:pt-1 pointer-coarse:text-touch",
         className
       )}
       onChange={(event) => {

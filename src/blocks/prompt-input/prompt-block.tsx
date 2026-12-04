@@ -1055,7 +1055,11 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
    * A conversation's own key, and the side's key for a conversation that does
    * not exist yet.
    */
-  const contentKey = shownId ? `thread:${shownId}` : variant
+  const contentKey = shownId
+    ? `thread:${shownId}`
+    : embeddedSession?.paneId
+      ? `draft:${embeddedSession.paneId}`
+      : variant
   const content = React.useMemo(
     () =>
       contentByKey[contentKey] ?? {
@@ -2217,6 +2221,14 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
       }
     }
     newThread(side)
+    const sideDraftKey = embeddedSession?.paneId
+      ? `draft:${embeddedSession.paneId}`
+      : side
+    writeComposerDraft(sideDraftKey, "")
+    setContentByKey((current) => ({
+      ...current,
+      [sideDraftKey]: { text: "", files: [], mentions: [], queue: [] },
+    }))
     /* The new session's start surface carries the composer, so the caret
        belongs in that pane — the landing composer is not rendered while a
        pane exists. */
