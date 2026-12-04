@@ -40,6 +40,7 @@ import {
   useNewThread,
   useThreadBridge,
 } from "@/blocks/prompt-input/thread-bridge"
+import { useNavPage, type NavPage } from "./nav-page"
 import { ThreadContextMenu } from "./thread-context-menu"
 import type { RailThread } from "./rail-thread"
 import { listChats, onChatsChanged, type StoredChat } from "@/lib/chats"
@@ -200,13 +201,11 @@ const NAV: Record<"chat" | "code", NavEntry[]> = {
       id: "projects",
       label: "Projects",
       icon: FolderIcon,
-      why: "No projects in this mode yet",
     },
     {
       id: "artifacts",
       label: "Artifacts",
       icon: ShapesIcon,
-      why: "Not built yet — there is no artifacts store",
     },
     {
       id: "scheduled",
@@ -228,7 +227,6 @@ const NAV: Record<"chat" | "code", NavEntry[]> = {
       id: "artifacts",
       label: "Artifacts",
       icon: ShapesIcon,
-      why: "Not built yet — there is no artifacts store",
     },
     {
       id: "routines",
@@ -543,6 +541,7 @@ function ThreadRow({
  */
 export function SidebarNav() {
   const { variant } = useComposerVariant()
+  const { page, setPage } = useNavPage()
   const bridge = useThreadBridge()
   const newThread = useNewThread()
   /* The two lists, kept apart.
@@ -677,10 +676,12 @@ export function SidebarNav() {
        tray intent is answered by what the user has just done instead of
        firing straight afterwards and switching the surface out from under
        them. */
+    setPage("session")
     newThread(variant)
   }
 
   function onOpen(id: string) {
+    setPage("session")
     bridge.functions.current?.open(id)
   }
 
@@ -703,7 +704,13 @@ export function SidebarNav() {
                 className={ROW}
                 disabled={Boolean(entry.why)}
                 title={entry.why}
-                isActive={entry.id === "archived" ? archived : undefined}
+                isActive={
+                  entry.id === "archived"
+                    ? archived
+                    : entry.id === page
+                      ? true
+                      : undefined
+                }
                 onClick={
                   entry.id === "new"
                     ? () => {
@@ -712,7 +719,14 @@ export function SidebarNav() {
                       }
                     : entry.id === "archived"
                       ? () => setArchived((current) => !current)
-                      : undefined
+                      : !entry.why
+                        ? () =>
+                            setPage(
+                              page === entry.id
+                                ? "session"
+                                : (entry.id as NavPage),
+                            )
+                        : undefined
                 }
               >
                 <entry.icon />

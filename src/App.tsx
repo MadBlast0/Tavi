@@ -2,6 +2,7 @@ import { PromptBlock } from "@/blocks/prompt-input/prompt-block";
 import { ComposerVariantProvider } from "@/blocks/prompt-input/composer-variant";
 import { ThreadBridgeProvider } from "@/blocks/prompt-input/thread-bridge";
 import { AnnounceBridge } from "@/blocks/shell/announce-bridge";
+import { NavPageProvider } from "@/blocks/shell/nav-page";
 import { Shell } from "@/blocks/shell/shell";
 import { TrayBridge } from "@/blocks/shell/tray-bridge";
 import { PaneWindow, paneWindowIdFromUrl } from "@/blocks/workspace/pane-window";
@@ -30,11 +31,13 @@ function App() {
   return (
     <ThreadBridgeProvider>
       <ComposerVariantProvider>
-        <TrayBridge />
-        <AnnounceBridge />
-        <Shell>
-          <PromptBlock />
-        </Shell>
+        <NavPageProvider>
+          <TrayBridge />
+          <AnnounceBridge />
+          <Shell>
+            <PromptBlock />
+          </Shell>
+        </NavPageProvider>
       </ComposerVariantProvider>
     </ThreadBridgeProvider>
   );

@@ -21,6 +21,9 @@ import { SidebarAccount } from "./sidebar-account"
 import { SidebarNav } from "./sidebar-nav"
 import { SETTINGS_HOTKEY, SettingsDialog } from "./settings-dialog"
 import { TitleBar } from "./title-bar"
+import { useNavPage } from "./nav-page"
+import { ProjectsPage } from "./pages/projects-page"
+import { ArtifactsPage } from "./pages/artifacts-page"
 import { cn } from "@/lib/utils"
 
 /**
@@ -210,6 +213,7 @@ const WORK_AREA_CORNER = "2.5rem"
 
 function WorkArea({ children }: { children: React.ReactNode }) {
   const { state } = useSidebar()
+  const { page } = useNavPage()
 
   return (
     <div
@@ -222,7 +226,14 @@ function WorkArea({ children }: { children: React.ReactNode }) {
       }
       className="relative flex h-svh min-w-0 flex-1 flex-col overflow-hidden data-[sidebar-open]:rounded-l-[var(--work-area-corner)]"
     >
-      {children}
+      <div className={page === "session" ? "contents" : "hidden"}>
+        {children}
+      </div>
+      {page === "projects" ? (
+        <ProjectsPage />
+      ) : page === "artifacts" ? (
+        <ArtifactsPage />
+      ) : null}
     </div>
   )
 }
