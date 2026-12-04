@@ -24,6 +24,9 @@ import { TitleBar } from "./title-bar"
 import { useNavPage } from "./nav-page"
 import { ProjectsPage } from "./pages/projects-page"
 import { ArtifactsPage } from "./pages/artifacts-page"
+import { ScheduledPage } from "./pages/scheduled-page"
+import { RoutinesPage } from "./pages/routines-page"
+import { CustomizePage } from "./pages/customize-page"
 import { cn } from "@/lib/utils"
 
 /**
@@ -233,6 +236,12 @@ function WorkArea({ children }: { children: React.ReactNode }) {
         <ProjectsPage />
       ) : page === "artifacts" ? (
         <ArtifactsPage />
+      ) : page === "scheduled" ? (
+        <ScheduledPage />
+      ) : page === "routines" ? (
+        <RoutinesPage />
+      ) : page === "customize" ? (
+        <CustomizePage />
       ) : null}
     </div>
   )
