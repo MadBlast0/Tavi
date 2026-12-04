@@ -244,7 +244,14 @@ export function Pane({
             ) : null}
           </div>
         )}
-        <div className="flex shrink-0 cursor-default items-center gap-0.5">
+        <div
+          className="flex shrink-0 cursor-default items-center gap-0.5"
+          onMouseDown={(event) => event.stopPropagation()}
+          onDragStart={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+          }}
+        >
           {maximized && onMaximize ? (
             <TooltipIconButton tooltip="Restore pane" size="icon-xs" onClick={onMaximize}>
               <Minimize2Icon />

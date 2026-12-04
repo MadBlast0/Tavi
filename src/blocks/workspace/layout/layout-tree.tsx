@@ -122,35 +122,20 @@ function LayoutMotionHost({
       if (prev) {
         const dx = prev.left - next.left
         const dy = prev.top - next.top
-        const sx = prev.width / next.width
-        const sy = prev.height / next.height
-        if (
-          Math.abs(dx) < 1 &&
-          Math.abs(dy) < 1 &&
-          Math.abs(prev.width - next.width) < 1 &&
-          Math.abs(prev.height - next.height) < 1
-        ) {
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
           continue
         }
-        el.style.transformOrigin = "top left"
         const anim = el.animate(
           [
-            { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})` },
-            { transform: "translate3d(0, 0, 0) scale(1, 1)" },
+            { transform: `translate3d(${dx * 0.2}px, ${dy * 0.2}px, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
           ],
           {
-            duration: 240,
+            duration: 180,
             easing: "cubic-bezier(0.22, 1, 0.36, 1)",
           },
         )
-        const cleanup = () => {
-          anim.cancel()
-          el.style.transformOrigin = ""
-        }
-        anim.addEventListener("finish", () => {
-          el.style.transformOrigin = ""
-        }, { once: true })
-        cleanups.push(cleanup)
+        cleanups.push(() => anim.cancel())
       } else {
         const anim = el.animate(
           [
