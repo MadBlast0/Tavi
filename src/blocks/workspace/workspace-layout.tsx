@@ -660,7 +660,7 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
       setActiveTab,
       closePane: handleClosePane,
     }}>
-      <section data-slot="workspace-layout" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col bg-sidebar p-2 focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-[-2px]", className)} aria-label="Workspace" tabIndex={-1}>
+      <section data-slot="workspace-layout" className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col bg-background p-2 focus-visible:outline-2 focus-visible:outline-focus-ring focus-visible:outline-offset-[-2px]", className)} aria-label="Workspace" tabIndex={-1}>
         {notice ? (
           /* A notice floats over the layout. It used to be a paragraph
              above the tree, so a refused drop pushed every pane down and
