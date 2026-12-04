@@ -320,6 +320,7 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
     return accepted
   }
   React.useLayoutEffect(() => {
+    if (disabled) return
     let alive = true
     const raw = readStorage("workspace.layout.v1")
     if (raw) {
@@ -363,7 +364,7 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
         })
     }
     return () => { alive = false }
-  }, [])
+  }, [disabled])
   /**
    * The workspace's saved form.
    *
@@ -378,8 +379,10 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
     [panes, activePaneId, layout],
   )
   const writtenWorkspaceRef = React.useRef<string | null | undefined>(undefined)
+  const disabledRef = React.useRef(disabled)
+  disabledRef.current = disabled
   React.useEffect(() => {
-    if (!storageReady) return
+    if (disabledRef.current || !storageReady) return
     if (writtenWorkspaceRef.current === serializedWorkspace) return
     writtenWorkspaceRef.current = serializedWorkspace
     writeStorage("workspace.layout.v1", serializedWorkspace ?? undefined)
@@ -390,10 +393,10 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
     return () => window.clearTimeout(timer)
   }, [notice])
   React.useEffect(() => {
-    if (storageReady) writeStorage("workspace.popout.ids", JSON.stringify([...poppedOutIds]))
-  }, [poppedOutIds, storageReady])
+    if (!disabled && storageReady) writeStorage("workspace.popout.ids", JSON.stringify([...poppedOutIds]))
+  }, [poppedOutIds, storageReady, disabled])
   React.useEffect(() => {
-    if (!isDesktopApp()) return
+    if (disabled || !isDesktopApp()) return
     let unlisten: (() => void) | undefined
     let alive = true
     void onPaneDockBack((payload) => {
@@ -417,7 +420,7 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
     return () => { alive = false; unlisten?.() }
   }, [])
   React.useEffect(() => {
-    if (!isDesktopApp()) return
+    if (disabled || !isDesktopApp()) return
     let alive = true
     let stopDrag: (() => void) | undefined
     let stopOver: (() => void) | undefined

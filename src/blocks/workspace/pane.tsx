@@ -203,7 +203,10 @@ export function Pane({
           if (!id || (event.target as HTMLElement).closest("button, input, textarea, select, a, [role='menuitem'], [role='tab']")) return
           beginPointerDrag(event, { kind: "pane", paneId: id, label: title, scope: dragScope, getLayout: getDragLayout, onDock: onDragDock })
         }}
-        onPointerDownCapture={() => onFocus?.()}
+        onPointerDownCapture={(event) => {
+          if ((event.target as HTMLElement).closest("[data-pane-close]")) return
+          onFocus?.()
+        }}
         onDragStart={(event) => {
           if (isPointerDragActive()) {
             event.preventDefault()

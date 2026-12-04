@@ -36,7 +36,7 @@ test("a pane in its own window offers a truthful dock back instead of close", ()
 test("interacting with a header focuses its pane before acting", () => {
   assert.match(
     pane,
-    /onPointerDownCapture=\{\(\) => onFocus\?\.\(\)\}/,
+    /onPointerDownCapture=\{\(event\) => \{[\s\S]*?onFocus\?\.\(\)/,
     "a header control should focus the pane it belongs to",
   )
   assert.match(
