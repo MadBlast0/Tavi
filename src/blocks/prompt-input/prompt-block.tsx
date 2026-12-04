@@ -1301,17 +1301,19 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
       const type = side === "chat" ? "chat" : "code-session"
       if (!isEmbeddedSessionPane) {
         const current = getWorkspaceSnapshot()
-        const matching = current.panes.find((pane) => pane.context?.sessionId === id)
-        const focusedSession = current.panes.find((pane) => pane.id === current.activePaneId && (pane.type === "chat" || pane.type === "code-session"))
-        const target = matching ?? focusedSession
-        if (target) {
-          setPaneType(target.id, type)
-          setPaneTitle(target.id, thread?.title)
-          setPaneContext(target.id, { sessionId: id })
-          setActivePane(target.id)
-        } else {
-          const pane = addPane(type, { title: thread?.title, context: { sessionId: id } })
-          if (pane) setActivePane(pane.id)
+        if (current.panes.length > 0) {
+          const matching = current.panes.find((pane) => pane.context?.sessionId === id)
+          const focusedSession = current.panes.find((pane) => pane.id === current.activePaneId && (pane.type === "chat" || pane.type === "code-session"))
+          const target = matching ?? focusedSession
+          if (target) {
+            setPaneType(target.id, type)
+            setPaneTitle(target.id, thread?.title)
+            setPaneContext(target.id, { sessionId: id })
+            setActivePane(target.id)
+          } else {
+            const pane = addPane(type, { title: thread?.title, context: { sessionId: id } })
+            if (pane) setActivePane(pane.id)
+          }
         }
       }
       loadThread(side, id)
@@ -2188,22 +2190,24 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
     let draftPaneId: string | null = null
     if (!isEmbeddedSessionPane) {
       const current = getWorkspaceSnapshot()
-      const active = current.panes.find((pane) => pane.id === current.activePaneId)
-      const type = side === "chat" ? "chat" : "code-session"
-      const target = active && !active.context?.sessionId && (active.type === "chat" || active.type === "code-session")
-        ? active
-        : addPane(type)
-      if (!target) {
-        setNotice("Six views are open. Close one before starting another session.")
-        return
-      }
-      setNotice(null)
-      if (target) {
+      if (current.panes.length > 0) {
+        const active = current.panes.find((pane) => pane.id === current.activePaneId)
+        const type = side === "chat" ? "chat" : "code-session"
+        const target = active && !active.context?.sessionId && (active.type === "chat" || active.type === "code-session")
+          ? active
+          : addPane(type)
+        if (!target) {
+          setNotice("Six views are open. Close one before starting another session.")
+          return
+        }
+        setNotice(null)
         setPaneType(target.id, type)
         setPaneContext(target.id, undefined)
         setPaneTitle(target.id, undefined)
         setActivePane(target.id)
         draftPaneId = target.id
+      } else {
+        setNotice(null)
       }
     }
     newThread(side)

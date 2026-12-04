@@ -4,7 +4,6 @@ import * as React from "react"
 import {
   ArrowDownToLineIcon,
   ChevronDownIcon,
-  GripVerticalIcon,
   Minimize2Icon,
   PictureInPicture2Icon,
   XIcon,
@@ -195,13 +194,10 @@ export function Pane({
           event.dataTransfer.effectAllowed = "move"
         }}
         className={cn(
-          "flex h-8 shrink-0 cursor-grab items-center gap-2 border-b px-2 active:cursor-grabbing @max-[180px]/pane:gap-1 @max-[180px]/pane:px-1",
+          "flex h-8 shrink-0 cursor-grab items-center gap-2 border-b px-2.5 active:cursor-grabbing @max-[180px]/pane:gap-1 @max-[180px]/pane:px-1.5",
           active ? "border-border bg-muted" : "border-transparent bg-transparent",
         )}
       >
-        <div data-slot="pane-drag-handle" aria-hidden="true" className="grid size-5 shrink-0 place-items-center text-muted-foreground hover:text-foreground">
-          <GripVerticalIcon className="size-3.5" aria-hidden="true" />
-        </div>
         {tabStrip?.strip ? tabStrip.strip : (
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {Icon ? <Icon className={cn("size-4 shrink-0", active ? "text-foreground" : "text-muted-foreground")} /> : null}
