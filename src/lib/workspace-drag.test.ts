@@ -72,7 +72,7 @@ test("split dividers on the active pane's path are brightest", () => {
 test("focused panes are lit and inactive panes are dimmed without fading their controls", () => {
   const source = read("blocks", "workspace", "pane.tsx")
   assert.ok(!source.includes('opacity-[.92]'), "pane state should not fade the whole content and its controls")
-  assert.ok(source.includes('active ? "border-border bg-muted" : "border-transparent bg-transparent"'), "the focused header should be a distinct surface")
+  assert.match(source, /data-slot="pane-header"[\s\S]*?bg-transparent/, "the header should blend into the card without a highlighted strip")
   assert.ok(source.includes('!active && "text-muted-foreground"'), "an inactive pane's text should recede through colour")
   assert.ok(source.includes('active ? "text-foreground" : "text-muted-foreground"'), "the focused title and mark should use the foreground")
 })

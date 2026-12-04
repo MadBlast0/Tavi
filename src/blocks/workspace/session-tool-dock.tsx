@@ -148,7 +148,7 @@ export function SessionToolDock({
         data-slot="session-tool-dock"
         aria-label="Session tools"
         style={{ width: `${activeWidth}%` }}
-        className="flex min-h-0 min-w-[240px] shrink-0 flex-col bg-background p-2 pl-0"
+        className="flex min-h-0 min-w-[240px] shrink-0 flex-col bg-card p-2 pl-0"
       >
         <WorkspaceLayoutContext.Provider
           value={{

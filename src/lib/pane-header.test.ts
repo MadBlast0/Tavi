@@ -20,8 +20,8 @@ test("the header is fixed height and carries icon, title and context", () => {
   assert.ok(pane.includes("{context ?"))
 })
 
-test("the title bar keeps focused state styling and compact view actions", () => {
-  assert.ok(pane.includes('active ? "border-border bg-muted" : "border-transparent bg-transparent"'))
+test("the title bar blends into the card while keeping focused text contrast and compact view actions", () => {
+  assert.match(pane, /data-slot="pane-header"[\s\S]*?bg-transparent/)
   assert.ok(pane.includes('active ? "text-foreground"'))
   assert.ok(pane.includes("<ViewsPicker"))
 })

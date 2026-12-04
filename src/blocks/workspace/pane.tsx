@@ -180,7 +180,8 @@ export function Pane({
          nowhere. */
       tabIndex={-1}
       className={cn(
-        "@container/pane flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-card focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus-ring",
+        "@container/pane flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus-ring",
+        dragScope ? "bg-secondary" : "bg-card",
         className,
       )}
       onPointerDown={(event) => {
@@ -219,10 +220,7 @@ export function Pane({
           event.dataTransfer.setData("application/x-tavi-pane", id)
           event.dataTransfer.effectAllowed = "move"
         }}
-        className={cn(
-          "flex h-8 shrink-0 cursor-grab items-center gap-2 border-b px-2.5 active:cursor-grabbing @max-[180px]/pane:gap-1 @max-[180px]/pane:px-1.5",
-          active ? "border-border bg-muted" : "border-transparent bg-transparent",
-        )}
+        className="flex h-8 shrink-0 cursor-grab items-center gap-2 bg-transparent px-2.5 active:cursor-grabbing @max-[180px]/pane:gap-1 @max-[180px]/pane:px-1.5"
       >
         {tabStrip?.strip ? tabStrip.strip : (
           <div className="flex min-w-0 flex-1 items-center gap-2">
