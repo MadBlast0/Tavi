@@ -4,8 +4,15 @@ import type * as React from "react"
 import { dockPane, reorderTab, type DockEdge, type PaneInstanceId } from "@/lib/workspace-state"
 
 export type PointerDragPayload =
-  | { kind: "pane" | "tab"; paneId: PaneInstanceId; label: string }
-  | { kind: "session"; id: string; side: "chat" | "code"; label: string }
+  | {
+      kind: "pane" | "tab"
+      paneId: PaneInstanceId
+      label: string
+      scope?: string
+      onDock?: (paneId: PaneInstanceId, targetId: PaneInstanceId, edge: DockEdge) => boolean
+      onReorderTab?: (paneId: PaneInstanceId, targetId: PaneInstanceId) => boolean
+    }
+  | { kind: "session"; id: string; side: "chat" | "code"; label: string; scope?: string }
 
 type SessionDropHandler = (
   side: "chat" | "code",
@@ -92,8 +99,10 @@ export function beginPointerDrag(
     const hit = document
       .elementFromPoint(moveEvent.clientX, moveEvent.clientY)
       ?.closest<HTMLElement>("[data-pane-drop-target]") ?? null
+    const expectedScope = payload.scope ?? "root"
+    const hitScope = hit?.dataset.paneDropScope ?? "root"
     clearDropMarkers()
-    if (hit) {
+    if (hit && hitScope === expectedScope) {
       const edge = edgeForTarget(hit, moveEvent.clientX, moveEvent.clientY)
       hit.dataset.dropEdge = edge
       currentTarget = hit
@@ -117,14 +126,16 @@ export function beginPointerDrag(
       return
     }
     if (!targetId) return
+    const doDock = payload.onDock ?? dockPane
+    const doReorder = payload.onReorderTab ?? reorderTab
     if (payload.kind === "tab" && target.dataset.paneDropKind === "tab") {
-      if (!reorderTab(payload.paneId, targetId)) {
-        dockPane(payload.paneId, targetId, "center")
+      if (!doReorder(payload.paneId, targetId)) {
+        doDock(payload.paneId, targetId, "center")
       }
       return
     }
     if (payload.paneId !== targetId) {
-      dockPane(payload.paneId, targetId, edge)
+      doDock(payload.paneId, targetId, edge)
     }
   }
 

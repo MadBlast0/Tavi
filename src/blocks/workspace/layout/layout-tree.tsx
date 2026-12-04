@@ -4,8 +4,8 @@ import * as React from "react"
 import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { updateLayout, type LayoutNode, type PaneInstanceId } from "@/lib/workspace-state"
-import { dockPane, reorderTab } from "@/lib/workspace-state"
+import { updateLayout as globalUpdateLayout, type LayoutNode, type PaneInstanceId } from "@/lib/workspace-state"
+import { dockPane as globalDockPane, reorderTab as globalReorderTab } from "@/lib/workspace-state"
 import { beginPointerDrag, isPointerDragActive } from "../pointer-drag"
 import { startWorkspaceNativeDrag } from "@/lib/desktop"
 import { PaneTabStripContext, type PaneTabStrip } from "./tab-strip-context"
@@ -116,7 +116,11 @@ function Split({
   maximizedPaneId?: string
 }) {
   const horizontal = node.orientation === "horizontal"
-  const { activePaneId, panes } = React.useContext(WorkspaceLayoutContext)
+  const {
+    activePaneId,
+    panes,
+    updateLayout = globalUpdateLayout,
+  } = React.useContext(WorkspaceLayoutContext)
   const container = React.useRef<HTMLDivElement | null>(null)
   const [containerSize, setContainerSize] = React.useState(0)
   React.useEffect(() => {
@@ -182,7 +186,7 @@ function Split({
       ratioRef.current = node.ratio
       setRatio(node.ratio)
     }
-  }, [node.ratio, path])
+  }, [updateLayout, node.ratio, path])
 
   return (
     <div
@@ -388,7 +392,14 @@ function TabGroup({
   /* The tab that is showing. It starts at the node's active tab and follows
      the reader's choice from there. */
   const active = maximizedPaneId && node.tabs.includes(maximizedPaneId) ? maximizedPaneId : node.activeTabId
-  const { panes, setActiveTab, closePane } = React.useContext(WorkspaceLayoutContext)
+  const {
+    panes,
+    setActiveTab,
+    closePane,
+    dockPane = globalDockPane,
+    reorderTab = globalReorderTab,
+    dragScope,
+  } = React.useContext(WorkspaceLayoutContext)
   const panelId = `workspace-tabpanel-${node.groupId}`
   const activeTitle = panes.find((pane) => pane.id === active)?.title ?? active
   /* Closing goes through the workspace's handler, which puts focus on
@@ -425,7 +436,7 @@ function TabGroup({
         {node.tabs.map((paneId) => {
           const isActive = paneId === active
           return (
-            <div key={paneId} role="presentation" data-pane-drop-target={paneId} data-pane-drop-kind="tab" className="group/tab flex shrink-0 items-center border-e border-border/60 last:border-e-0 data-[native-drop-edge=center]:bg-primary/15 data-[native-drop-edge=center]:ring-1 data-[native-drop-edge=center]:ring-primary/50" onDragOver={(event) => {
+            <div key={paneId} role="presentation" data-pane-drop-target={paneId} data-pane-drop-kind="tab" data-pane-drop-scope={dragScope} className="group/tab flex shrink-0 items-center border-e border-border/60 last:border-e-0 data-[native-drop-edge=center]:bg-primary/15 data-[native-drop-edge=center]:ring-1 data-[native-drop-edge=center]:ring-primary/50" onDragOver={(event) => {
               if (event.dataTransfer.types.includes("application/x-tavi-tab") || event.dataTransfer.types.includes("application/x-tavi-pane") || event.dataTransfer.types.includes("application/x-tavi-session")) event.preventDefault()
             }} onDrop={(event) => {
               const dragged = event.dataTransfer.getData("application/x-tavi-tab")
@@ -488,7 +499,7 @@ function TabButton({
   onClick: () => void
   onClose: () => void
 }) {
-  const { panes } = React.useContext(WorkspaceLayoutContext)
+  const { panes, dockPane = globalDockPane, reorderTab = globalReorderTab, dragScope } = React.useContext(WorkspaceLayoutContext)
   const pane = panes.find((item) => item.id === paneId)
   const title = pane?.title ?? paneId
   return (
@@ -503,7 +514,14 @@ function TabButton({
       draggable
       onPointerDown={(event) => {
         event.stopPropagation()
-        beginPointerDrag(event, { kind: "tab", paneId, label: title })
+        beginPointerDrag(event, {
+          kind: "tab",
+          paneId,
+          label: title,
+          scope: dragScope,
+          onDock: dockPane,
+          onReorderTab: reorderTab,
+        })
       }}
       onDragStart={(event) => {
         /* The tab is drawn inside the pane's draggable header. Without this,
@@ -553,4 +571,8 @@ export const WorkspaceLayoutContext = React.createContext<{
   activePaneId: PaneInstanceId | null
   setActiveTab: (paneId: PaneInstanceId) => void
   closePane: (paneId: PaneInstanceId) => void
+  updateLayout?: (updater: (layout: LayoutNode | null) => LayoutNode | null) => boolean
+  dockPane?: (paneId: PaneInstanceId, targetPaneId: PaneInstanceId, edge: "left" | "right" | "top" | "bottom" | "center") => boolean
+  reorderTab?: (paneId: PaneInstanceId, targetPaneId: PaneInstanceId) => boolean
+  dragScope?: string
 }>({ panes: [], activePaneId: null, setActiveTab: () => {}, closePane: () => {} })

@@ -90,7 +90,7 @@ function SplitDiff({ lines }: { lines: readonly DiffLine[] }) {
 }
 
 /** A clearly labeled local diff preview; it never reads Git or the filesystem. */
-export function DiffViewerPane({ paneId, active, onClose, onDockBack, onSplit, onFocus, onMaximize, maximized, onPopOut, popOutAvailable, getDragPayload }: { paneId: string; active?: boolean; onClose?: () => void; onDockBack?: () => void; onSplit?: (edge: DockEdge) => void; onFocus?: () => void; onMaximize?: () => void; maximized?: boolean; onPopOut?: () => void; popOutAvailable?: boolean; getDragPayload?: () => WorkspaceNativeDragPayload }) {
+export function DiffViewerPane({ paneId, active, onClose, onDockBack, onSplit, onFocus, onMaximize, maximized, onPopOut, popOutAvailable, moveTargets, onMoveTo, onMoveBeside, dragScope, onDragDock, getDragPayload }: { paneId: string; active?: boolean; onClose?: () => void; onDockBack?: () => void; onSplit?: (edge: DockEdge) => void; onFocus?: () => void; onMaximize?: () => void; maximized?: boolean; onPopOut?: () => void; popOutAvailable?: boolean; moveTargets?: Array<{ id: string; title: string }>; onMoveTo?: (targetId: string) => void; onMoveBeside?: (targetId: string, edge: Exclude<DockEdge, "center">) => void; dragScope?: string; onDragDock?: (paneId: string, targetId: string, edge: DockEdge) => boolean; getDragPayload?: () => WorkspaceNativeDragPayload }) {
   const [selectedPath, setSelectedPath] = usePaneValue<string | null>(paneId, "selectedPath", SAMPLE_FILES[0]?.path ?? null)
   const [search, setSearch] = usePaneValue(paneId, "search", "")
   const [filter, setFilter] = usePaneValue<"all" | SampleFile["status"]>(paneId, "filter", "all")
@@ -112,7 +112,7 @@ export function DiffViewerPane({ paneId, active, onClose, onDockBack, onSplit, o
   const lines = previewState === "long" ? Array.from({ length: 120 }, (_, index) => SAMPLE_LINES[index % SAMPLE_LINES.length]!) : SAMPLE_LINES
 
   return (
-    <Pane id={paneId} type="diff" title="Diff Viewer" icon={DiffIcon} active={active} onClose={onClose} onDockBack={onDockBack} onSplit={onSplit} onFocus={onFocus} onMaximize={onMaximize} maximized={maximized} onPopOut={onPopOut} popOutAvailable={popOutAvailable} getDragPayload={getDragPayload}>
+    <Pane id={paneId} type="diff" title="Diff Viewer" icon={DiffIcon} active={active} onClose={onClose} onDockBack={onDockBack} onSplit={onSplit} onFocus={onFocus} onMaximize={onMaximize} maximized={maximized} onPopOut={onPopOut} popOutAvailable={popOutAvailable} moveTargets={moveTargets} onMoveTo={onMoveTo} onMoveBeside={onMoveBeside} dragScope={dragScope} onDragDock={onDragDock} getDragPayload={getDragPayload}>
       <div className="flex min-h-0 flex-1 flex-col">
         {SAMPLE_STATE_HARNESS ? <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-2 py-1 text-[11px] text-muted-foreground"><p>Sample preview · illustrative changes only; not read from Git.</p><label className="ms-auto flex items-center gap-1">Sample state<select aria-label="Diff sample state" value={sampleState} onChange={(event) => setSampleState(event.target.value as typeof sampleState)} className="h-6 rounded border border-border bg-background px-1 text-foreground">{(["content", "no-changes", "loading", "error", "unavailable", "long"] as const).map((state) => <option key={state} value={state}>{state}</option>)}</select></label></div> : null}
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2">

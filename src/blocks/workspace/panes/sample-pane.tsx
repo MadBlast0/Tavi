@@ -183,5 +183,5 @@ export function SamplePane({ pane, actions }: { pane: PaneInstance; actions: Pan
       content = panel(textRows([`${type.label} is not connected to a live service.`, "This pane contains no real project or process data."]))
   }
 
-  return <Pane id={pane.id} type={pane.type} title={title} icon={type.icon} active={actions.active} onClose={actions.onClose} onDockBack={actions.onDockBack} onSplit={actions.onSplit} onFocus={actions.onFocus} onMaximize={actions.onMaximize} maximized={actions.maximized} onPopOut={actions.onPopOut} popOutAvailable={actions.popOutAvailable} moveTargets={actions.moveTargets} onMoveTo={actions.onMoveTo} getDragPayload={actions.getDragPayload}>{content}</Pane>
+  return <Pane id={pane.id} type={pane.type} title={title} icon={type.icon} active={actions.active} onClose={actions.onClose} onDockBack={actions.onDockBack} onSplit={actions.onSplit} onFocus={actions.onFocus} onMaximize={actions.onMaximize} maximized={actions.maximized} onPopOut={actions.onPopOut} popOutAvailable={actions.popOutAvailable} moveTargets={actions.moveTargets} onMoveTo={actions.onMoveTo} onMoveBeside={actions.onMoveBeside} dragScope={actions.dragScope} onDragDock={actions.onDragDock} getDragPayload={actions.getDragPayload}>{content}</Pane>
 }

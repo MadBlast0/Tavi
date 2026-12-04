@@ -1,24 +1,20 @@
 "use client"
 
 import * as React from "react"
-import { XIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import {
-  closeSessionTool,
-  selectSessionTool,
-  setSessionDockWidth,
-  useSessionDock,
-} from "@/lib/session-dock"
-import { PANE_REGISTRY } from "./pane-registry"
-import { PANE_TYPES } from "./pane-types"
+import { setSessionDockWidth, useSessionDock } from "@/lib/session-dock"
+import type { DockEdge, PaneInstanceId } from "@/lib/workspace-state"
+import { LayoutTree, WorkspaceLayoutContext } from "./layout/layout-tree"
+import { PANE_REGISTRY, paneTitleFor } from "./pane-registry"
 
 /**
- * Per-session right-hand tool dock.
+ * Per-session right-hand dockable tool workspace.
  *
- * Keeps tool views (Terminal, Diff Viewer, Browser, Files, Tasks, Logs, etc.)
- * inside the session that owns them rather than consuming slots in the
- * top-level 3x2 parallel session grid.
+ * Mirrors the top-level 3x2 floating-card docking system inside a single
+ * session card: each tool (Terminal, Diff Viewer, Browser, Files, Tasks, etc.)
+ * is a borderless rounded card that can be dragged, split, tabbed, resized,
+ * maximized, or closed without leaving or affecting other sessions.
  */
 export function SessionToolDock({
   sessionKey,
@@ -27,16 +23,78 @@ export function SessionToolDock({
   sessionKey: string
   containerRef: React.RefObject<HTMLElement | null>
 }) {
-  const dock = useSessionDock(sessionKey)
+  const { panes, layout, activePaneId, widthPercent, store } = useSessionDock(sessionKey)
   const [draggingWidth, setDraggingWidth] = React.useState<number | null>(null)
-  const widthRef = React.useRef(dock.widthPercent)
-  widthRef.current = draggingWidth ?? dock.widthPercent
+  const [maximizedPaneId, setMaximizedPaneId] = React.useState<string | null>(null)
+  const widthRef = React.useRef(widthPercent)
+  widthRef.current = draggingWidth ?? widthPercent
 
-  if (dock.tools.length === 0 || !dock.activeTool) return null
+  React.useEffect(() => {
+    if (maximizedPaneId && !panes.some((pane) => pane.id === maximizedPaneId)) {
+      setMaximizedPaneId(null)
+    }
+  }, [maximizedPaneId, panes])
 
-  const activeRegistration = PANE_REGISTRY.get(dock.activeTool)
-  const syntheticPaneId = `${sessionKey}:${dock.activeTool}`
-  const widthPercent = draggingWidth ?? dock.widthPercent
+  const paneList = React.useMemo(
+    () => panes.map((pane) => ({ id: pane.id, title: paneTitleFor(pane.type, pane.title) })),
+    [panes],
+  )
+
+  const renderPane = React.useCallback(
+    (id: PaneInstanceId) => {
+      const pane = panes.find((item) => item.id === id)
+      if (!pane) return null
+      const registration = PANE_REGISTRY.get(pane.type)
+      if (!registration) return null
+      const actions = {
+        active: activePaneId === pane.id,
+        onClose: () => store.removePane(pane.id),
+        onFocus: () => store.setActivePane(pane.id),
+        onMaximize: () =>
+          setMaximizedPaneId((current) => (current === pane.id ? null : pane.id)),
+        maximized: maximizedPaneId === pane.id,
+        moveTargets: panes
+          .filter((candidate) => candidate.id !== pane.id)
+          .map((candidate) => ({
+            id: candidate.id,
+            title: paneTitleFor(candidate.type, candidate.title),
+          })),
+        onMoveTo: (targetId: PaneInstanceId) => store.dockPane(pane.id, targetId, "center"),
+        onMoveBeside: (
+          targetId: PaneInstanceId,
+          edge: Exclude<DockEdge, "center">,
+        ) => store.dockPane(pane.id, targetId, edge),
+        onSplit: (edge: DockEdge) => {
+          const next = store.addPane(pane.type, { anchorPaneId: pane.id })
+          if (next) store.dockPane(next.id, pane.id, edge)
+        },
+        dragScope: sessionKey,
+        onDragDock: store.dockPane,
+      }
+      return (
+        <div
+          key={pane.id}
+          data-pane-drop-target={pane.id}
+          data-pane-drop-kind="pane"
+          data-pane-drop-scope={sessionKey}
+          className={cn(
+            "relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl",
+            "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']",
+            "data-[drop-edge=left]:before:right-3/4 data-[drop-edge=right]:before:left-3/4",
+            "data-[drop-edge=top]:before:bottom-3/4 data-[drop-edge=bottom]:before:top-3/4",
+            "data-[drop-edge=center]:before:opacity-100 data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100",
+          )}
+        >
+          {registration.render(pane.id, actions)}
+        </div>
+      )
+    },
+    [panes, activePaneId, maximizedPaneId, store, sessionKey],
+  )
+
+  if (panes.length === 0 || !layout) return null
+
+  const activeWidth = draggingWidth ?? widthPercent
 
   function onResizePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return
@@ -45,7 +103,7 @@ export function SessionToolDock({
       const box = containerRef.current?.getBoundingClientRect()
       if (!box || box.width <= 0) return
       const next = ((box.right - moveEvent.clientX) / box.width) * 100
-      const clamped = Math.min(65, Math.max(25, next))
+      const clamped = Math.min(70, Math.max(25, next))
       widthRef.current = clamped
       setDraggingWidth(clamped)
     }
@@ -72,71 +130,43 @@ export function SessionToolDock({
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft") {
             e.preventDefault()
-            setSessionDockWidth(sessionKey, dock.widthPercent + 3)
+            setSessionDockWidth(sessionKey, widthPercent + 3)
           } else if (e.key === "ArrowRight") {
             e.preventDefault()
-            setSessionDockWidth(sessionKey, dock.widthPercent - 3)
+            setSessionDockWidth(sessionKey, widthPercent - 3)
           }
         }}
-        className="group relative w-1.5 shrink-0 cursor-col-resize touch-none select-none bg-border/40 transition-colors hover:bg-foreground/20 focus-visible:outline-2 focus-visible:outline-foreground/60"
-      />
+        className="group relative w-2 shrink-0 cursor-col-resize touch-none select-none"
+      >
+        <span
+          aria-hidden
+          className="absolute inset-y-3 left-1/2 w-1 -translate-x-1/2 rounded-full bg-border opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+        />
+      </div>
       <aside
         data-slot="session-tool-dock"
         aria-label="Session tools"
-        style={{ width: `${widthPercent}%` }}
-        className="flex min-h-0 min-w-[220px] shrink-0 flex-col bg-background/40"
+        style={{ width: `${activeWidth}%` }}
+        className="flex min-h-0 min-w-[240px] shrink-0 flex-col bg-background p-2 pl-0"
       >
-        <div
-          role="tablist"
-          aria-label="Open session tools"
-          className="flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border/60 px-1.5 scrollbar-none"
+        <WorkspaceLayoutContext.Provider
+          value={{
+            panes: paneList,
+            activePaneId,
+            setActiveTab: store.setActiveTab,
+            closePane: store.removePane,
+            updateLayout: store.updateLayout,
+            dockPane: store.dockPane,
+            reorderTab: store.reorderTab,
+            dragScope: sessionKey,
+          }}
         >
-          {dock.tools.map((toolId) => {
-            const type = PANE_TYPES.find((item) => item.id === toolId)
-            if (!type) return null
-            const Icon = type.icon
-            const active = toolId === dock.activeTool
-            const shortLabel = toolId === "file-explorer" ? "Files" : type.label
-            return (
-              <div
-                key={toolId}
-                className={cn(
-                  "flex h-6 shrink-0 items-center rounded-md transition-colors",
-                  active
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-                )}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => selectSessionTool(sessionKey, toolId)}
-                  className="flex h-full items-center gap-1.5 px-2 text-xs"
-                >
-                  <Icon className="size-3.5 shrink-0" />
-                  <span className="truncate">{shortLabel}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Close ${shortLabel}`}
-                  onClick={() => closeSessionTool(sessionKey, toolId)}
-                  className="me-1 grid size-4 shrink-0 place-items-center rounded-sm opacity-60 hover:bg-background hover:opacity-100"
-                >
-                  <XIcon className="size-3" />
-                </button>
-              </div>
-            )
-          })}
-        </div>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden [&_[data-slot=pane]]:rounded-none [&_[data-slot=pane]]:bg-transparent [&_[data-slot=pane-header]]:hidden">
-          {activeRegistration
-            ? activeRegistration.render(syntheticPaneId, {
-                active: true,
-                onFocus: () => {},
-              })
-            : null}
-        </div>
+          <LayoutTree
+            node={layout}
+            renderPane={renderPane}
+            maximizedPaneId={maximizedPaneId ?? undefined}
+          />
+        </WorkspaceLayoutContext.Provider>
       </aside>
     </>
   )

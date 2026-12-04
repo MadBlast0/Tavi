@@ -2,87 +2,110 @@
 
 import * as React from "react"
 import type { PaneTypeKey } from "@/blocks/workspace/pane-types"
+import {
+  createWorkspaceStore,
+  type LayoutNode,
+  type PaneInstance,
+  type PaneInstanceId,
+  type WorkspaceStore,
+} from "./workspace-state.ts"
 
-export type SessionDockState = {
-  tools: PaneTypeKey[]
-  activeTool: PaneTypeKey | null
+export type SessionDockSnapshot = {
+  panes: PaneInstance[]
+  layout: LayoutNode | null
+  activePaneId: PaneInstanceId | null
   widthPercent: number
 }
 
-const DEFAULT_WIDTH_PERCENT = 42
+const DEFAULT_WIDTH_PERCENT = 45
 const MIN_WIDTH_PERCENT = 25
-const MAX_WIDTH_PERCENT = 65
+const MAX_WIDTH_PERCENT = 70
 
-const DEFAULT_STATE: SessionDockState = {
-  tools: [],
-  activeTool: null,
+const EMPTY_SNAPSHOT: SessionDockSnapshot = {
+  panes: [],
+  layout: null,
+  activePaneId: null,
   widthPercent: DEFAULT_WIDTH_PERCENT,
 }
 
-const docks = new Map<string, SessionDockState>()
+type Entry = {
+  store: WorkspaceStore
+  widthPercent: number
+  snapshot: SessionDockSnapshot
+}
+
+const entries = new Map<string, Entry>()
 const listeners = new Set<() => void>()
 
 function publish() {
   for (const listener of listeners) listener()
 }
 
-export function getSessionDock(sessionKey: string): SessionDockState {
-  return docks.get(sessionKey) ?? DEFAULT_STATE
+function ensureEntry(sessionKey: string): Entry {
+  const existing = entries.get(sessionKey)
+  if (existing) return existing
+  const store = createWorkspaceStore()
+  const entry: Entry = {
+    store,
+    widthPercent: DEFAULT_WIDTH_PERCENT,
+    snapshot: EMPTY_SNAPSHOT,
+  }
+  const sync = () => {
+    const snap = store.getSnapshot()
+    entry.snapshot = {
+      panes: snap.panes,
+      layout: snap.layout,
+      activePaneId: snap.activePaneId,
+      widthPercent: entry.widthPercent,
+    }
+    publish()
+  }
+  store.subscribe(sync)
+  entries.set(sessionKey, entry)
+  return entry
 }
 
-export function openSessionTool(sessionKey: string, toolId: PaneTypeKey): void {
-  const current = docks.get(sessionKey) ?? DEFAULT_STATE
-  const tools = current.tools.includes(toolId)
-    ? current.tools
-    : [...current.tools, toolId]
-  docks.set(sessionKey, {
-    ...current,
-    tools,
-    activeTool: toolId,
-  })
-  publish()
+export function getSessionDockStore(sessionKey: string): WorkspaceStore {
+  return ensureEntry(sessionKey).store
 }
 
-export function selectSessionTool(sessionKey: string, toolId: PaneTypeKey): void {
-  const current = docks.get(sessionKey)
-  if (!current || !current.tools.includes(toolId)) return
-  docks.set(sessionKey, { ...current, activeTool: toolId })
-  publish()
+export function getSessionDock(sessionKey: string): SessionDockSnapshot {
+  return entries.get(sessionKey)?.snapshot ?? EMPTY_SNAPSHOT
 }
 
-export function closeSessionTool(sessionKey: string, toolId: PaneTypeKey): void {
-  const current = docks.get(sessionKey)
-  if (!current) return
-  const index = current.tools.indexOf(toolId)
-  if (index === -1) return
-  const tools = current.tools.filter((id) => id !== toolId)
-  const activeTool =
-    current.activeTool === toolId
-      ? (tools[index] ?? tools[index - 1] ?? null)
-      : current.activeTool
-  if (tools.length === 0) {
-    docks.delete(sessionKey)
-  } else {
-    docks.set(sessionKey, { ...current, tools, activeTool })
+export function openSessionTool(sessionKey: string, toolId: PaneTypeKey): boolean {
+  const { store } = ensureEntry(sessionKey)
+  const snap = store.getSnapshot()
+  return Boolean(
+    store.addPane(toolId, {
+      anchorPaneId: snap.activePaneId ?? undefined,
+    }),
+  )
+}
+
+export function setSessionDockWidth(sessionKey: string, widthPercent: number): void {
+  const entry = ensureEntry(sessionKey)
+  const clamped = Math.min(MAX_WIDTH_PERCENT, Math.max(MIN_WIDTH_PERCENT, widthPercent))
+  entry.widthPercent = clamped
+  const snap = entry.store.getSnapshot()
+  entry.snapshot = {
+    panes: snap.panes,
+    layout: snap.layout,
+    activePaneId: snap.activePaneId,
+    widthPercent: clamped,
   }
   publish()
 }
 
-export function setSessionDockWidth(sessionKey: string, widthPercent: number): void {
-  const current = docks.get(sessionKey)
-  if (!current) return
-  const clamped = Math.min(MAX_WIDTH_PERCENT, Math.max(MIN_WIDTH_PERCENT, widthPercent))
-  docks.set(sessionKey, { ...current, widthPercent: clamped })
-  publish()
-}
-
-export function useSessionDock(sessionKey: string): SessionDockState {
-  return React.useSyncExternalStore(
+export function useSessionDock(sessionKey: string): SessionDockSnapshot & { store: WorkspaceStore } {
+  const store = React.useMemo(() => getSessionDockStore(sessionKey), [sessionKey])
+  const snapshot = React.useSyncExternalStore(
     React.useCallback((listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
     }, []),
     React.useCallback(() => getSessionDock(sessionKey), [sessionKey]),
-    () => DEFAULT_STATE,
+    () => EMPTY_SNAPSHOT,
   )
+  return { ...snapshot, store }
 }

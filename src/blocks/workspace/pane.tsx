@@ -79,6 +79,8 @@ export function Pane({
   getDragPayload,
   showViewActions,
   sessionKey,
+  dragScope,
+  onDragDock,
   moveTargets = [],
   onMoveTo,
   onMoveBeside,
@@ -119,6 +121,10 @@ export function Pane({
   showViewActions?: boolean
   /** Session dock key for opening tools inside this session card. */
   sessionKey?: string
+  /** Optional drag scope to isolate nested docks from the top-level grid. */
+  dragScope?: string
+  /** Optional dock handler for scoped nested docks. */
+  onDragDock?: (paneId: string, targetId: string, edge: DockEdge) => boolean
   /** Other panes available for keyboard-accessible tab docking. */
   moveTargets?: Array<{ id: string; title: string }>
   /** Moves this pane into another pane's tab group. */
@@ -189,7 +195,7 @@ export function Pane({
         draggable={Boolean(id)}
         onPointerDown={(event) => {
           if (!id || (event.target as HTMLElement).closest("button, input, textarea, select, a, [role='menuitem'], [role='tab']")) return
-          beginPointerDrag(event, { kind: "pane", paneId: id, label: title })
+          beginPointerDrag(event, { kind: "pane", paneId: id, label: title, scope: dragScope, onDock: onDragDock })
         }}
         onPointerDownCapture={() => onFocus?.()}
         onDragStart={(event) => {

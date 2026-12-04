@@ -20,6 +20,9 @@ export type PaneActions = {
   popOutAvailable?: boolean
   moveTargets?: Array<{ id: string; title: string }>
   onMoveTo?: (targetId: string) => void
+  onMoveBeside?: (targetId: string, edge: Exclude<DockEdge, "center">) => void
+  dragScope?: string
+  onDragDock?: (paneId: string, targetId: string, edge: DockEdge) => boolean
   getDragPayload?: () => WorkspaceNativeDragPayload
 }
 
