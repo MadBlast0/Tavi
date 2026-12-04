@@ -47,6 +47,184 @@ export const MIN_PANE_SIZE = 140
 /** What a pane's region is told to draw. */
 export type PaneRenderer = (paneId: PaneInstanceId) => React.ReactNode
 
+type PaneRectSnapshot = {
+  left: number
+  top: number
+  width: number
+  height: number
+  borderRadius: string
+  backgroundColor: string
+}
+
+type ClosingGhost = {
+  key: string
+  rect: PaneRectSnapshot
+  active: boolean
+}
+
+function LayoutMotionHost({
+  node,
+  maximizedPaneId,
+  children,
+}: {
+  node: LayoutNode
+  maximizedPaneId?: string
+  children: React.ReactNode
+}) {
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  const prevRectsRef = React.useRef<Map<string, PaneRectSnapshot>>(new Map())
+  const [ghosts, setGhosts] = React.useState<ClosingGhost[]>([])
+
+  React.useLayoutEffect(() => {
+    const root = rootRef.current
+    if (!root) return
+    const rootBox = root.getBoundingClientRect()
+    const nextRects = new Map<string, PaneRectSnapshot>()
+    const elements = new Map<string, HTMLElement>()
+    for (const el of root.querySelectorAll<HTMLElement>("[data-pane-drop-target]")) {
+      if (el.closest("[data-layout-motion-root]") !== root) continue
+      const id = el.dataset.paneDropTarget
+      if (!id) continue
+      const box = el.getBoundingClientRect()
+      if (box.width <= 0 || box.height <= 0) continue
+      const paneEl = el.querySelector<HTMLElement>('[data-slot="pane"]') ?? el
+      const computed = window.getComputedStyle(paneEl)
+      nextRects.set(id, {
+        left: box.left - rootBox.left,
+        top: box.top - rootBox.top,
+        width: box.width,
+        height: box.height,
+        borderRadius: computed.borderRadius || "1.5rem",
+        backgroundColor: computed.backgroundColor || "var(--card)",
+      })
+      elements.set(id, el)
+    }
+
+    const prevRects = prevRectsRef.current
+    prevRectsRef.current = nextRects
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    if (reducedMotion || prevRects.size === 0) return
+
+    const cleanups: Array<() => void> = []
+    for (const [id, el] of elements) {
+      const next = nextRects.get(id)
+      if (!next) continue
+      const prev = prevRects.get(id)
+      if (prev) {
+        const dx = prev.left - next.left
+        const dy = prev.top - next.top
+        const sx = prev.width / next.width
+        const sy = prev.height / next.height
+        if (
+          Math.abs(dx) < 1 &&
+          Math.abs(dy) < 1 &&
+          Math.abs(prev.width - next.width) < 1 &&
+          Math.abs(prev.height - next.height) < 1
+        ) {
+          continue
+        }
+        el.style.transformOrigin = "top left"
+        el.style.transition = "none"
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`
+        void el.getBoundingClientRect()
+        const raf = window.requestAnimationFrame(() => {
+          el.style.transition = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)"
+          el.style.transform = "translate3d(0, 0, 0) scale(1, 1)"
+        })
+        const clear = () => {
+          el.style.transition = ""
+          el.style.transform = ""
+          el.style.transformOrigin = ""
+        }
+        const timer = window.setTimeout(clear, 270)
+        el.addEventListener("transitionend", clear, { once: true })
+        cleanups.push(() => {
+          window.cancelAnimationFrame(raf)
+          window.clearTimeout(timer)
+          el.removeEventListener("transitionend", clear)
+        })
+      } else {
+        el.style.transition = "none"
+        el.style.opacity = "0"
+        el.style.transform = "scale(0.96)"
+        void el.getBoundingClientRect()
+        const raf = window.requestAnimationFrame(() => {
+          el.style.transition =
+            "transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out"
+          el.style.opacity = "1"
+          el.style.transform = "scale(1)"
+        })
+        const clear = () => {
+          el.style.transition = ""
+          el.style.opacity = ""
+          el.style.transform = ""
+        }
+        const timer = window.setTimeout(clear, 230)
+        cleanups.push(() => {
+          window.cancelAnimationFrame(raf)
+          window.clearTimeout(timer)
+        })
+      }
+    }
+
+    const closing: ClosingGhost[] = []
+    const stamp = Date.now()
+    for (const [id, prev] of prevRects) {
+      if (!nextRects.has(id)) {
+        closing.push({ key: `${id}-${stamp}`, rect: prev, active: false })
+      }
+    }
+    if (closing.length > 0) {
+      setGhosts((current) => [...current, ...closing])
+      const keys = new Set(closing.map((g) => g.key))
+      const raf = window.requestAnimationFrame(() => {
+        setGhosts((current) =>
+          current.map((g) => (keys.has(g.key) ? { ...g, active: true } : g)),
+        )
+      })
+      const timer = window.setTimeout(() => {
+        setGhosts((current) => current.filter((g) => !keys.has(g.key)))
+      }, 200)
+      cleanups.push(() => {
+        window.cancelAnimationFrame(raf)
+        window.clearTimeout(timer)
+      })
+    }
+
+    return () => {
+      for (const fn of cleanups) fn()
+    }
+  }, [node, maximizedPaneId])
+
+  return (
+    <div ref={rootRef} data-layout-motion-root="" className="relative flex min-h-0 min-w-0 flex-1">
+      {children}
+      {ghosts.map((ghost) => (
+        <div
+          key={ghost.key}
+          aria-hidden="true"
+          style={{
+            left: ghost.rect.left,
+            top: ghost.rect.top,
+            width: ghost.rect.width,
+            height: ghost.rect.height,
+            borderRadius: ghost.rect.borderRadius,
+            backgroundColor: ghost.rect.backgroundColor,
+            cornerShape: "squircle",
+            opacity: ghost.active ? 0 : 0.9,
+            transform: ghost.active ? "scale(0.95)" : "scale(1)",
+            transition: "opacity 180ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",
+          } as React.CSSProperties}
+          className="pointer-events-none absolute z-30"
+        />
+      ))}
+    </div>
+  )
+}
+
 /**
  * The tree, drawn.
  */
@@ -61,13 +239,22 @@ export function LayoutTree({
   path?: string
   maximizedPaneId?: string
 }) {
-  if (node.kind === "pane") {
-    return <>{renderPane(node.paneId)}</>
+  const inner =
+    node.kind === "pane" ? (
+      <>{renderPane(node.paneId)}</>
+    ) : node.kind === "group" ? (
+      <TabGroup node={node} renderPane={renderPane} maximizedPaneId={maximizedPaneId} />
+    ) : (
+      <Split node={node} renderPane={renderPane} path={path} maximizedPaneId={maximizedPaneId} />
+    )
+  if (path === "root") {
+    return (
+      <LayoutMotionHost node={node} maximizedPaneId={maximizedPaneId}>
+        {inner}
+      </LayoutMotionHost>
+    )
   }
-  if (node.kind === "group") {
-    return <TabGroup node={node} renderPane={renderPane} maximizedPaneId={maximizedPaneId} />
-  }
-  return <Split node={node} renderPane={renderPane} path={path} maximizedPaneId={maximizedPaneId} />
+  return inner
 }
 
 function containsPane(node: LayoutNode, paneId: string): boolean {

@@ -131,9 +131,11 @@ export function TitleBar() {
 
       {page === "session" ? (
         <div className="flex shrink-0 items-center gap-0.5 px-1">
-          <ViewsPickerProvider onAdd={onOpenViewFromTitleBar}>
-            <ViewsPicker className="hidden sm:flex items-center gap-0.5" />
-          </ViewsPickerProvider>
+          {panes.length === 0 ? (
+            <ViewsPickerProvider onAdd={onOpenViewFromTitleBar}>
+              <ViewsPicker className="hidden sm:flex items-center gap-0.5" />
+            </ViewsPickerProvider>
+          ) : null}
           <TooltipIconButton
             tooltip="Open parallel session"
             size="icon-xs"
