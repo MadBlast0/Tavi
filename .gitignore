@@ -9,6 +9,10 @@ logs
 !.env.example
 !.env.*.example
 
+# Read-only upstream reference checkouts. Kept out of the repository: they are
+# somebody else's source, they are large, and nothing in the app imports them.
+REFERENCE/
+
 # TypeScript incremental build info
 *.tsbuildinfo
 

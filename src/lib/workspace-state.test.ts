@@ -24,7 +24,13 @@ import assert from "node:assert/strict"
 import {
   createWorkspaceStore,
   dockPaneInto,
+  draftTarget,
+  DRAFT_EPOCH,
+  fitsWorkspaceGrid,
+  newDraftEpoch,
+  wouldAddPaneAt,
   wouldDockChange,
+  workspaceGridRows,
   layoutPaneIds,
   parsePersistedWorkspace,
   removePaneFromLayout,
@@ -32,6 +38,8 @@ import {
   showTab,
   validateLayout,
   visiblePaneIds,
+  MAX_GRID_COLUMNS,
+  MAX_GRID_ROWS,
   MAX_VISIBLE_PANES,
   type LayoutNode,
 } from "./workspace-state.ts"
@@ -153,6 +161,63 @@ test("adding up to six panes forms a balanced 3x2 grid instead of six narrow col
     assert.deepEqual(layoutPaneIds(six.children[0]).sort(), [p1.id, p2.id, p3.id].sort())
     assert.deepEqual(layoutPaneIds(six.children[1]).sort(), [p4.id, p5.id, p6.id].sort())
   }
+})
+
+test("New takes over the focused session pane rather than adding a seventh place", () => {
+  const store = createWorkspaceStore()
+  const first = store.addPane("chat", { context: { sessionId: "chat-a" } })
+  const second = store.addPane("code-session", { context: { sessionId: "session-b" } })
+  assert.ok(first && second)
+  store.setActivePane(second.id)
+  const snapshot = store.getSnapshot()
+
+  /* The focused pane is the selected session, even though the rail still
+     names the other one. New changes what the reader is looking at. */
+  assert.equal(draftTarget(snapshot.panes, second.id, "chat-a")?.id, second.id)
+
+  /* A tool pane has no session of its own. The rail's selection names the
+     pane to change, and with no selection the first session pane is it. */
+  const tool = store.addPane("terminal")
+  assert.ok(tool)
+  const withTool = store.getSnapshot()
+  assert.equal(draftTarget(withTool.panes, tool.id, "chat-a")?.id, first.id)
+  assert.equal(draftTarget(withTool.panes, tool.id, null)?.id, first.id)
+})
+
+test("New has no target when the workspace holds only tool panes", () => {
+  const store = createWorkspaceStore()
+  const tool = store.addPane("terminal")
+  assert.ok(tool)
+  const snapshot = store.getSnapshot()
+  assert.equal(draftTarget(snapshot.panes, tool.id, null), null)
+})
+
+test("New works at the six-pane cap because it reuses a pane", () => {
+  const store = createWorkspaceStore()
+  for (let i = 0; i < MAX_VISIBLE_PANES; i += 1) {
+    assert.ok(store.addPane("chat", { context: { sessionId: `chat-${i}` } }))
+  }
+  const snapshot = store.getSnapshot()
+  const focused = snapshot.panes.find((pane) => pane.id === snapshot.activePaneId)
+  assert.ok(focused)
+  assert.equal(store.addPane("chat"), null, "a seventh pane is still refused")
+  assert.equal(
+    draftTarget(snapshot.panes, focused.id, focused.context?.sessionId ?? null)?.id,
+    focused.id,
+    "the focused pane is the one New changes",
+  )
+})
+
+test("a new draft gets a new epoch and keeps the pane's other state", () => {
+  const store = createWorkspaceStore()
+  const pane = store.addPane("chat")
+  assert.ok(pane)
+  store.setPaneState(pane.id, { view: "split" })
+
+  assert.equal(newDraftEpoch(pane.id, store), 1)
+  assert.equal(store.getSnapshot().paneState[pane.id]?.[DRAFT_EPOCH], 1)
+  assert.equal(newDraftEpoch(pane.id, store), 2)
+  assert.equal(store.getSnapshot().paneState[pane.id]?.view, "split")
 })
 
 test("closing the focused pane focuses one that remains", () => {
@@ -740,4 +805,161 @@ test("wouldDockChange rejects no-op edge drops and accepts real moves", () => {
   assert.equal(wouldDockChange(layout, right.id, left.id, "left"), true, "dropping right pane onto left pane's left edge swaps them")
   assert.equal(wouldDockChange(layout, right.id, left.id, "top"), true, "dropping right pane onto left pane's top edge stacks them")
   assert.equal(wouldDockChange(layout, right.id, left.id, "center"), true, "dropping right pane onto left pane's center groups them")
+})
+
+test("the grid reads back out of the tree as rows of column counts", () => {
+  const pane = (id: string): LayoutNode => ({ kind: "pane", paneId: id })
+  const horizontal = (...children: LayoutNode[]): LayoutNode =>
+    children.length === 1
+      ? children[0]
+      : {
+          kind: "split",
+          orientation: "horizontal",
+          ratio: 1 / children.length,
+          children: [children[0], horizontal(...children.slice(1))],
+        }
+  const vertical = (top: LayoutNode, bottom: LayoutNode): LayoutNode => ({
+    kind: "split",
+    orientation: "vertical",
+    ratio: 0.5,
+    children: [top, bottom],
+  })
+
+  assert.deepEqual(workspaceGridRows(null), [])
+  assert.deepEqual(workspaceGridRows(pane("a")), [1])
+  assert.deepEqual(
+    workspaceGridRows(horizontal(pane("a"), pane("b"), pane("c"))),
+    [3],
+    "three side by side is one row of three",
+  )
+  assert.deepEqual(
+    workspaceGridRows(vertical(horizontal(pane("a"), pane("b"), pane("c")), horizontal(pane("d"), pane("e"), pane("f")))),
+    [3, 3],
+    "the 3x2 grid is two rows of three",
+  )
+  assert.deepEqual(
+    workspaceGridRows(horizontal(horizontal(pane("a"), pane("b")), vertical(pane("c"), pane("d")))),
+    [3, 1],
+    "a tall pane leaves a gap beside it rather than inventing a column",
+  )
+  assert.deepEqual(
+    workspaceGridRows(vertical(pane("a"), vertical(pane("b"), pane("c")))),
+    [1, 1, 1],
+  )
+})
+
+test("a fourth column or a third row is outside the workspace", () => {
+  const pane = (id: string): LayoutNode => ({ kind: "pane", paneId: id })
+  const horizontal = (first: LayoutNode, second: LayoutNode): LayoutNode => ({
+    kind: "split",
+    orientation: "horizontal",
+    ratio: 0.5,
+    children: [first, second],
+  })
+  const vertical = (first: LayoutNode, second: LayoutNode): LayoutNode => ({
+    kind: "split",
+    orientation: "vertical",
+    ratio: 0.5,
+    children: [first, second],
+  })
+  const row = horizontal(horizontal(pane("a"), pane("b")), pane("c"))
+
+  assert.equal(MAX_GRID_COLUMNS, 3)
+  assert.equal(MAX_GRID_ROWS, 2)
+  assert.equal(fitsWorkspaceGrid(row), true)
+  assert.equal(fitsWorkspaceGrid(horizontal(row, pane("d"))), false, "four across is refused")
+  assert.equal(fitsWorkspaceGrid(vertical(pane("a"), vertical(pane("b"), pane("c")))), false, "three down is refused")
+  const secondRow = horizontal(horizontal(pane("d"), pane("e")), pane("f"))
+  assert.equal(fitsWorkspaceGrid(vertical(row, secondRow)), true, "the 3x2 grid fits")
+})
+
+test("a full row refuses a right drop and offers a row below instead", () => {
+  const store = createWorkspaceStore()
+  const first = store.addPane("chat")!
+  const second = store.addPane("chat")!
+  const third = store.addPane("chat")!
+  const layout = store.getSnapshot().layout
+
+  assert.equal(wouldAddPaneAt(layout, third.id, "right"), false, "there is no room for a fourth column")
+  assert.equal(wouldAddPaneAt(layout, third.id, "left"), false, "nor for one before the first")
+  assert.equal(wouldAddPaneAt(layout, second.id, "right"), false, "a split in the middle is still a fourth column")
+  assert.equal(wouldAddPaneAt(layout, third.id, "bottom"), true, "the second row is where the fourth pane goes")
+  assert.equal(wouldAddPaneAt(layout, first.id, "top"), true, "above the row is the same second row")
+  assert.ok(layoutPaneIds(layout).length === 3)
+  assert.equal(store.getSnapshot().panes.length, 3)
+  assert.ok(first && second && third)
+})
+
+test("a move that would make a fourth column is refused by the store", () => {
+  const store = createWorkspaceStore()
+  const a = store.addPane("chat")!
+  const b = store.addPane("chat")!
+  const c = store.addPane("chat")!
+  const d = store.addPane("terminal")!
+  const before = store.getSnapshot().layout
+
+  assert.equal(wouldDockChange(before, d.id, a.id, "right"), false, "moving the second-row pane into the full row is refused")
+  assert.equal(store.dockPane(d.id, a.id, "right"), false, "the store refuses the same move")
+  assert.deepEqual(store.getSnapshot().layout, before, "a refused move changes nothing")
+  assert.equal(store.getSnapshot().panes.length, 4)
+
+  /* A move that keeps the grid is allowed: taking the first pane out of the
+     row and putting it at the end leaves three across and the second row
+     where it was. */
+  assert.equal(store.dockPane(a.id, c.id, "right"), true, "a move that keeps the grid is allowed")
+  assert.deepEqual(workspaceGridRows(store.getSnapshot().layout), [3, 1])
+  assert.ok(b)
+})
+
+test("replace puts exactly the remembered arrangement in place", () => {
+  const store = createWorkspaceStore()
+  const a = store.addPane("chat", { title: "A", context: { sessionId: "chat-a" } })!
+  const b = store.addPane("chat", { title: "B", context: { sessionId: "chat-b" } })!
+  const saved = parsePersistedWorkspace(serializeWorkspace(store.getSnapshot())!)!
+  assert.ok(saved)
+
+  store.removePane(a.id)
+  assert.equal(store.getSnapshot().panes.length, 1)
+
+  assert.equal(store.replace(saved), true)
+  assert.equal(store.getSnapshot().panes.length, 2)
+  assert.deepEqual(layoutPaneIds(store.getSnapshot().layout).sort(), [a.id, b.id].sort())
+  assert.equal(store.getSnapshot().activePaneId, saved.activePaneId)
+})
+
+test("replace refuses an arrangement that is not a workspace", () => {
+  const store = createWorkspaceStore()
+  const a = store.addPane("chat")!
+  const b = store.addPane("chat")!
+  const c = store.addPane("chat")!
+  const d = store.addPane("chat")!
+  const saved = parsePersistedWorkspace(serializeWorkspace(store.getSnapshot())!)!
+  assert.ok(saved)
+  const fourAcross: LayoutNode = {
+    kind: "split",
+    orientation: "horizontal",
+    ratio: 0.5,
+    children: [
+      {
+        kind: "split",
+        orientation: "horizontal",
+        ratio: 0.5,
+        children: [
+          { kind: "pane", paneId: a.id },
+          { kind: "pane", paneId: b.id },
+        ],
+      },
+      {
+        kind: "split",
+        orientation: "horizontal",
+        ratio: 0.5,
+        children: [
+          { kind: "pane", paneId: c.id },
+          { kind: "pane", paneId: d.id },
+        ],
+      },
+    ],
+  }
+  assert.equal(store.replace({ ...saved, layout: fourAcross }), false, "the grid rule is checked on the way in")
+  assert.deepEqual(workspaceGridRows(store.getSnapshot().layout), [3, 1], "a refused replace changes nothing")
 })

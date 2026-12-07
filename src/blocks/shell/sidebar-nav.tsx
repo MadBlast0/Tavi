@@ -413,18 +413,25 @@ function ThreadListHeading({
 function ThreadRow({
   thread,
   active,
+  focused,
   running,
   onOpen,
 }: {
   thread: RailThread
+  /** Open in a pane somewhere in the workspace. */
   active: boolean
+  /** Open in the pane that has the focus: the strongest selection. */
+  focused: boolean
   running: boolean
   onOpen: (id: string) => void
 }) {
   const [rowNotice, setRowNotice] = React.useState<string | null>(null)
   const paneType = thread.side === "chat" ? "chat" : "code-session"
   const workspace = useWorkspace()
-  const alreadyOpen = workspace.panes.some((pane) => pane.type === paneType && pane.context?.sessionId === thread.id)
+  /* `active` is the rail's own answer to "is this open", computed once for
+     the whole list so every row agrees with the panes. The row does not
+     work it out again from a snapshot that may have moved on. */
+  const alreadyOpen = active
   const canOpenBeside = alreadyOpen || workspace.panes.length < MAX_VISIBLE_PANES
   const openBeside = () => {
     setRowNotice(null)
@@ -455,8 +462,8 @@ function ThreadRow({
     <ThreadContextMenu thread={thread}>
       <SidebarMenuButton
         size="sm"
-        className={THREAD}
-        isActive={active}
+        className={cn(THREAD, active && !focused && "bg-sidebar-accent/50")}
+        isActive={focused}
         draggable
         onPointerDown={(event) => {
           beginPointerDrag(event, {
@@ -697,6 +704,31 @@ export function SidebarNav() {
     setSortByMode((current) => ({ ...current, [variant]: next }))
   }
 
+  /* Which sessions the workspace is showing, and which one has the focus.
+     The rail is a view of the workspace as much as it is a list of threads,
+     so a session that is open in a pane is selected here even when the
+     composer is looking somewhere else. The focused pane's session is the
+     one `isActive` marks; the rest are open but quieter. */
+  const workspace = useWorkspace()
+  const railPaneType = variant === "chat" ? "chat" : "code-session"
+  const openSessionIds = React.useMemo(
+    () =>
+      new Set(
+        workspace.panes
+          .filter((pane) => pane.type === railPaneType)
+          .map((pane) => pane.context?.sessionId)
+          .filter((id): id is string => typeof id === "string" && id.length > 0),
+      ),
+    [workspace.panes, railPaneType],
+  )
+  const focusedSessionId = React.useMemo(() => {
+    if (workspace.panes.length === 0) return bridge.activeId
+    const focused = workspace.panes.find((pane) => pane.id === workspace.activePaneId)
+    return focused?.context?.sessionId ?? null
+  }, [workspace.panes, workspace.activePaneId, bridge.activeId])
+  const railOpen = (id: string) => openSessionIds.has(id)
+  const railFocused = (id: string) => focusedSessionId === id
+
   /* What the list is called. Chat and Code lead somewhere different, and the
      archived switch is a third place again. */
   const listLabel = archived ? "Archived" : variant === "code" ? "Sessions" : "Chats"
@@ -765,7 +797,8 @@ export function SidebarNav() {
                   <ThreadRow
                     key={thread.id}
                     thread={thread}
-                    active={thread.id === bridge.activeId}
+                    active={railOpen(thread.id)}
+                    focused={railFocused(thread.id)}
                     running={isRunning(thread.id)}
                     onOpen={onOpen}
                   />
@@ -780,7 +813,8 @@ export function SidebarNav() {
                   <ThreadRow
                     key={thread.id}
                     thread={thread}
-                    active={thread.id === bridge.activeId}
+                    active={railOpen(thread.id)}
+                    focused={railFocused(thread.id)}
                     running={isRunning(thread.id)}
                     onOpen={onOpen}
                   />

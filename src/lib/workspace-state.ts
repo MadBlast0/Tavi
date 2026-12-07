@@ -294,6 +294,14 @@ export type WorkspaceStore = {
   setLayout: (layout: LayoutNode | null) => boolean
   restore: (snapshot: PersistedWorkspace) => boolean
   /**
+   * Puts a whole arrangement in place, replacing what is there.
+   *
+   * `restore` is for a saved workspace read at startup: it keeps panes the
+   * app added since. `replace` is for switching between remembered session
+   * groups: the arrangement named is the arrangement shown, exactly.
+   */
+  replace: (snapshot: PersistedWorkspace) => boolean
+  /**
    * Moves a pane onto another one.
    *
    * The one operation the engine needs, and the one that does the work a
@@ -379,6 +387,61 @@ export const visiblePaneIds = (layout: LayoutNode | null): PaneInstanceId[] => {
     ...visiblePaneIds(layout.children[0]),
     ...visiblePaneIds(layout.children[1]),
   ]
+}
+
+/** How many panes may sit across one row of the workspace. */
+export const MAX_GRID_COLUMNS = 3
+
+/** How many rows of panes the workspace may have. */
+export const MAX_GRID_ROWS = 2
+
+/**
+ * How wide each row of an arrangement is, in panes.
+ *
+ * The workspace is a 3×2 grid, and the arrangement is a tree, so the grid
+ * has to be read back out of the tree. A horizontal split puts its two
+ * children side by side, which adds their widths row by row; a vertical
+ * split puts one above the other, which stacks their rows. A leaf — a pane
+ * or a tab group — is one column wide and one row tall.
+ *
+ * A row that only one child reaches counts the other child as zero, which is
+ * what leaves a gap beside a tall pane. The result is the shape a reader
+ * would see, not a promise that every cell is filled.
+ */
+export const workspaceGridRows = (layout: LayoutNode | null): number[] => {
+  if (layout === null) return []
+  if (layout.kind === "pane" || layout.kind === "group") return [1]
+  if (layout.orientation === "vertical") {
+    return [
+      ...workspaceGridRows(layout.children[0]),
+      ...workspaceGridRows(layout.children[1]),
+    ]
+  }
+  const first = workspaceGridRows(layout.children[0])
+  const second = workspaceGridRows(layout.children[1])
+  const rows = Math.max(first.length, second.length)
+  const combined: number[] = []
+  for (let index = 0; index < rows; index += 1) {
+    combined.push((first[index] ?? 0) + (second[index] ?? 0))
+  }
+  return combined
+}
+
+/**
+ * Whether an arrangement still fits the 3×2 grid.
+ *
+ * This is the rule the drop highlight asks before it offers a placement, and
+ * the rule the store enforces before it accepts one. It is one rule in one
+ * place so the highlight cannot promise something the drop refuses: at most
+ * three panes across any row and at most two rows.
+ */
+export const fitsWorkspaceGrid = (layout: LayoutNode | null): boolean => {
+  if (layout === null) return true
+  const rows = workspaceGridRows(layout)
+  return (
+    rows.length <= MAX_GRID_ROWS &&
+    rows.every((columns) => columns <= MAX_GRID_COLUMNS)
+  )
 }
 
 /**
@@ -720,19 +783,57 @@ export const wouldDockChange = (
   if (!layout || paneId === targetPaneId) return false
   const next = dockPaneInto(layout, paneId, targetPaneId, edge)
   if (!next) return false
+  /* A move that changes the arrangement is only offered when the result is
+     still a workspace: three across, two down. This is what stops the drop
+     highlight from promising a fourth column. */
+  if (!fitsWorkspaceGrid(next)) return false
   return JSON.stringify(next) !== JSON.stringify(layout)
 }
 
-export const dockPaneInto = (
+/**
+ * Whether a session dragged in from the rail could be added here.
+ *
+ * It asks the same question as the drop itself — put a pane of this shape
+ * against that target on that edge — without a pane existing yet, so the
+ * highlight and the drop cannot disagree. The cap is part of the answer:
+ * six panes is full whatever the shape.
+ */
+export const wouldAddPaneAt = (
+  layout: LayoutNode | null,
+  targetPaneId: PaneInstanceId,
+  edge: DockEdge,
+): boolean => {
+  if (layout === null) return true
+  if (!findPane(layout, targetPaneId)) return false
+  if (layoutPaneIds(layout).length >= MAX_VISIBLE_PANES) return false
+  const next = dockNewPaneInto(layout, NEW_PANE_ID, targetPaneId, edge)
+  return next !== null && fitsWorkspaceGrid(next)
+}
+
+/** The id a prospective pane is given while a drop is only being considered. */
+const NEW_PANE_ID = "__new-pane__"
+
+/**
+ * Puts a pane against a target.
+ *
+ * `removeFirst` is the difference between moving a pane that is already in
+ * the arrangement and considering one that is not there yet. A move has to
+ * take the pane out before it puts it back, or a drop beside its own
+ * neighbour would count it twice.
+ */
+const dockInto = (
   layout: LayoutNode | null,
   paneId: PaneInstanceId,
   targetPaneId: PaneInstanceId,
   edge: DockEdge,
+  removeFirst: boolean,
 ): LayoutNode | null => {
   if (paneId === targetPaneId) return layout
   if (layout === null) return null
 
-  const withoutDragged = removePaneFromLayout(layout, paneId)
+  const withoutDragged = removeFirst
+    ? removePaneFromLayout(layout, paneId)
+    : layout
   if (withoutDragged === null) return null
 
   const target = findPane(withoutDragged, targetPaneId)
@@ -778,6 +879,21 @@ export const dockPaneInto = (
 
   return replacePane(withoutDragged, targetPaneId, split)
 }
+
+export const dockPaneInto = (
+  layout: LayoutNode | null,
+  paneId: PaneInstanceId,
+  targetPaneId: PaneInstanceId,
+  edge: DockEdge,
+): LayoutNode | null => dockInto(layout, paneId, targetPaneId, edge, true)
+
+/** The arrangement a not-yet-added pane would make on that edge. */
+export const dockNewPaneInto = (
+  layout: LayoutNode | null,
+  paneId: PaneInstanceId,
+  targetPaneId: PaneInstanceId,
+  edge: DockEdge,
+): LayoutNode | null => dockInto(layout, paneId, targetPaneId, edge, false)
 
 /**
  * Replaces a group, wherever it is in the tree.
@@ -1100,6 +1216,29 @@ export const createWorkspaceStore = (): WorkspaceStore => {
       return true
     },
 
+    replace: (saved) => {
+      if (saved.version !== 1) return false
+      if (saved.panes.length < 1 || saved.panes.length > MAX_VISIBLE_PANES) return false
+      const ids = saved.panes.map((pane) => pane.id)
+      if (new Set(ids).size !== ids.length) return false
+      if (validateLayout(saved.layout, ids).length > 0) return false
+      /* A remembered group was legal when it was made. It is still checked,
+         because storage outlives the code that wrote it. */
+      if (!fitsWorkspaceGrid(saved.layout)) return false
+      panes = saved.panes.map((pane) => ({ ...pane }))
+      layout = saved.layout
+      activePaneId = saved.activePaneId && ids.includes(saved.activePaneId)
+        ? saved.activePaneId
+        : ids[0] ?? null
+      const survivingState: Record<PaneInstanceId, PaneLocalState> = {}
+      for (const id of ids) {
+        if (paneState[id]) survivingState[id] = paneState[id]
+      }
+      paneState = survivingState
+      publish()
+      return true
+    },
+
     dockPane: (paneId, targetPaneId, edge) => {
       if (!has(paneId) || !has(targetPaneId)) return false
       if (paneId === targetPaneId) return false
@@ -1108,6 +1247,11 @@ export const createWorkspaceStore = (): WorkspaceStore => {
       if (validateLayout(next, panes.map((pane) => pane.id)).length > 0) {
         return false
       }
+      /* Rearranging is allowed to move a pane, but not to reshape the
+         workspace past the grid: three across, two down. The highlight asks
+         the same question through `wouldDockChange`, so a refused move is a
+         move that was never offered. */
+      if (!fitsWorkspaceGrid(next)) return false
       layout = next
       activePaneId = paneId
       publish()
@@ -1255,6 +1399,65 @@ export const setPaneType = (id: PaneInstanceId, type: PaneTypeKey): void =>
 /** Changes which session or project a pane refers to. */
 export const setPaneContext = (id: PaneInstanceId, context: PaneContext | undefined): void =>
   workspaceStore.setPaneContext(id, context)
+
+/**
+ * The pane a new session takes over.
+ *
+ * The focused session pane is the selected session. When a tool pane has the
+ * focus, the rail still names a session, and the pane showing that session is
+ * the one to change. A workspace with no session pane at all has none, and
+ * the caller grows one instead.
+ *
+ * New is a session action, not a layout action: it replaces what the pane
+ * shows rather than adding a pane. That is also what keeps it working at the
+ * six-pane cap, where adding would be refused.
+ */
+export const draftTarget = (
+  panes: readonly PaneInstance[],
+  activePaneId: PaneInstanceId | null,
+  selectedSessionId: string | null,
+): PaneInstance | null => {
+  const isSessionPane = (pane: PaneInstance) =>
+    pane.type === "chat" || pane.type === "code-session"
+  const active = panes.find((pane) => pane.id === activePaneId)
+  if (active && isSessionPane(active)) return active
+  if (selectedSessionId) {
+    const selected = panes.find(
+      (pane) =>
+        isSessionPane(pane) &&
+        pane.context?.sessionId === selectedSessionId,
+    )
+    if (selected) return selected
+  }
+  return panes.find(isSessionPane) ?? null
+}
+
+/**
+ * The pane-state key that makes a draft a new draft.
+ *
+ * A draft pane has no session to key its composer by, so its composer is keyed
+ * by the pane. Reusing the pane for a new draft would therefore keep the words
+ * already typed in it. The epoch is part of that key: moving it on is what
+ * gives the pane a composer with nothing in it.
+ */
+export const DRAFT_EPOCH = "draftEpoch"
+
+/**
+ * Gives a pane a fresh draft.
+ *
+ * Returns the new epoch. It is written to the pane's own state rather than
+ * kept here, because it belongs to that pane and must survive a re-render of
+ * the workspace around it.
+ */
+export const newDraftEpoch = (
+  id: PaneInstanceId,
+  store: WorkspaceStore = workspaceStore,
+): number => {
+  const current = store.getSnapshot().paneState[id]?.[DRAFT_EPOCH]
+  const next = (typeof current === "number" ? current : 0) + 1
+  store.setPaneState(id, { [DRAFT_EPOCH]: next })
+  return next
+}
 
 /** Says which pane has focus. */
 export const setActivePane = (id: PaneInstanceId | null): void =>

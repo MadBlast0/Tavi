@@ -23,12 +23,16 @@ test("the empty workspace can receive a real session drag", () => {
   assert.ok(layout.includes('onSessionDrop?.(payload.side, payload.id, "", edge ?? "center")'))
 })
 
-test("the compact title-bar picker adds registered types and explains the six-view limit", () => {
+test("the session picker adds registered types and explains the six-view limit", () => {
   assert.ok(picker.includes("<DropdownMenu"))
   assert.ok(picker.includes("addPane"))
   assert.ok(picker.includes("MAX_VISIBLE_PANES"))
   assert.ok(picker.includes("Close a view to make room"))
-  assert.ok(picker.includes('["terminal", "diff", "browser", "file-explorer"]'))
+  assert.ok(picker.includes("QUICK_LAUNCHERS"))
   assert.ok(pane.includes("<ViewsPicker className=\"flex items-center gap-0.5\""))
   assert.ok(!picker.includes("type.description"), "the overflow menu should not contain descriptive paragraphs")
+})
+
+test("a pane with no session offers no launchers", () => {
+  assert.ok(!read("blocks", "workspace", "panes", "stored-thread-pane.tsx").includes("showViewActions"), "a read-only stored transcript has no session to open tools for")
 })

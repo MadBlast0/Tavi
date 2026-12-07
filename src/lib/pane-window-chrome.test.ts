@@ -27,12 +27,17 @@ test("a popped-out pane has one header: the pane's own", () => {
 })
 
 test("the popped-out pane keeps its view launchers and offers dock back truthfully", () => {
-  assert.ok(paneWindow.includes('showViewActions={pane.type === "code-session"}'), "a code session keeps its launchers")
+  assert.ok(paneWindow.includes('showViewActions={pane.type === "code-session" && !archived}'), "a live code session keeps its launchers, an archived one does not")
+  assert.ok(paneWindow.includes("sessionKey={sessionKeyForPane(pane)}"), "the launchers need the session key or they do nothing")
   assert.ok(paneWindow.includes("onDockBack: () => void dockBack()"), "non-session panes receive dock back")
   assert.ok(paneWindow.includes("onDockBack={() => void dockBack()}"), "the pane header receives dock back")
   assert.ok(!paneWindow.includes("onClose: () => void dockBack()"), "dock back must not be supplied as close")
   assert.ok(!paneWindow.includes('tooltip="Close"'), "the window must not show a close control for a dock-back action")
   assert.ok(paneWindow.includes("Dock back to workspace"), "the visible control names what it does")
+})
+
+test("a detached copy of an archived session offers no launchers either", () => {
+  assert.ok(paneWindow.includes("findChat(sessionId) : findSession(sessionId))?.archivedAt"), "the window reads the session's archived state")
 })
 
 test("the handoff record no longer carries unused workspace dock targets", () => {

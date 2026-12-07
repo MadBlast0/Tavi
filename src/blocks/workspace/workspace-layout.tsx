@@ -10,6 +10,7 @@ import {
   addPane,
   dockPane,
   removePane,
+  DRAFT_EPOCH,
   getWorkspaceSnapshot,
   setActivePane,
   setActiveTab,
@@ -22,19 +23,25 @@ import {
   serializeWorkspace,
   removePaneFromLayout,
   reorderTab,
+  subscribeWorkspace,
   useWorkspace,
   visiblePaneIds,
+  wouldAddPaneAt,
+  wouldDockChange,
+  MAX_VISIBLE_PANES,
 } from "@/lib/workspace-state"
+import { rememberSessionGroup } from "@/lib/session-groups"
 import type { LayoutNode, PaneInstance, PaneInstanceId, PaneLocalState } from "@/lib/workspace-state"
 import { LayoutTree, WorkspaceLayoutContext } from "./layout/layout-tree"
 import { PANE_REGISTRY, paneTitleFor } from "./pane-registry"
 import { Pane } from "./pane"
-import { registerPointerSessionDrop } from "./pointer-drag"
+import { registerPointerSessionDrop, type SessionDropGuard } from "./pointer-drag"
 import { PaneEmpty } from "./pane-states"
 import { PANE_TYPES } from "./pane-types"
 import { StoredThreadPane } from "./panes/stored-thread-pane"
 import { isWorkspaceShortcutBlocked, nextPaneId as nextVisiblePaneId, paneForToggle, workspaceShortcutIntent } from "./workspace-shortcuts"
 import { parsePaneLocalState, serializePaneLocalState } from "@/lib/pane-state-transfer"
+import { sessionKeyForPane } from "@/lib/session-dock"
 import { isDockBackToOriginalPaneTarget } from "@/lib/pane-window-protocol"
 import { conversation, loadConversation } from "@/lib/conversation"
 import { findChat, onChatsChanged } from "@/lib/chats"
@@ -96,13 +103,14 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
       const embedded = renderSession?.(side, sessionId)
       const isArchivedSession = Boolean((side === "chat" ? findChat(sessionId) : findSession(sessionId))?.archivedAt)
       const content = embedded
-        ? <Pane id={pane.id} type={pane.type} title={paneTitleFor(pane.type, pane.title)} icon={PANE_TYPES.find((type) => type.id === pane.type)!.icon} active={createdActions.active} onClose={createdActions.onClose} onFocus={createdActions.onFocus} onSplit={createdActions.onSplit} onMaximize={createdActions.onMaximize} maximized={createdActions.maximized} onPopOut={createdActions.onPopOut} popOutAvailable={createdActions.popOutAvailable} moveTargets={createdActions.moveTargets} onMoveTo={createdActions.onMoveTo} onMoveBeside={createdActions.onMoveBeside} showViewActions={pane.type === "code-session" && !isArchivedSession} sessionKey={sessionId} getDragPayload={createdActions.getDragPayload}>{embedded}</Pane>
+        ? <Pane id={pane.id} type={pane.type} title={paneTitleFor(pane.type, pane.title)} icon={PANE_TYPES.find((type) => type.id === pane.type)!.icon} active={createdActions.active} onClose={createdActions.onClose} onFocus={createdActions.onFocus} onSplit={createdActions.onSplit} onMaximize={createdActions.onMaximize} maximized={createdActions.maximized} onPopOut={createdActions.onPopOut} popOutAvailable={createdActions.popOutAvailable} moveTargets={createdActions.moveTargets} onMoveTo={createdActions.onMoveTo} onMoveBeside={createdActions.onMoveBeside} showViewActions={pane.type === "code-session" && !isArchivedSession} sessionKey={sessionKeyForPane(pane)} getDragPayload={createdActions.getDragPayload}>{embedded}</Pane>
         : <StoredThreadPane pane={pane} actions={createdActions} onOpen={onOpenSession} />
       return <PaneDropTarget paneId={pane.id} onSessionDrop={onSessionDrop}>{content}</PaneDropTarget>
     }
     const icon = PANE_TYPES.find((type) => type.id === pane.type)?.icon
     if (!icon) return null
-    const draft = renderDraftSession?.(side, pane.id)
+    const epoch = paneState[pane.id]?.[DRAFT_EPOCH]
+    const draft = renderDraftSession?.(side, pane.id, typeof epoch === "number" ? epoch : 0)
     return (
       <PaneDropTarget paneId={pane.id} onSessionDrop={onSessionDrop}>
       <Pane
@@ -123,7 +131,7 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
         onMoveTo={createdActions.onMoveTo}
         onMoveBeside={createdActions.onMoveBeside}
         showViewActions={pane.type === "code-session"}
-        sessionKey={`pane:${pane.id}`}
+        sessionKey={sessionKeyForPane(pane)}
         getDragPayload={createdActions.getDragPayload}
       >
         {draft ?? (
@@ -149,6 +157,8 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
         "data-[drop-edge=top]:before:bottom-1/2 data-[drop-edge=bottom]:before:top-1/2",
         "data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100",
         "data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100",
+        "data-[drop-edge]:before:ring-1 data-[drop-edge]:before:ring-inset data-[drop-edge]:before:ring-primary/50",
+        "data-[drop-denied]:before:opacity-100 data-[drop-denied]:before:bg-destructive/10 data-[drop-denied]:before:ring-2 data-[drop-denied]:before:ring-inset data-[drop-denied]:before:ring-destructive/50",
       )}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes("application/x-tavi-pane") || event.dataTransfer.types.includes("application/x-tavi-tab") || event.dataTransfer.types.includes("application/x-tavi-session")) {
@@ -209,7 +219,7 @@ function PaneDropTarget({ paneId, onSessionDrop, children }: {
   return <div
     data-pane-drop-target={paneId}
     data-pane-drop-kind="pane"
-    className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-(--pane-radius) [--pane-radius:2rem]", "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']", "data-[drop-edge=left]:before:right-1/2 data-[drop-edge=right]:before:left-1/2", "data-[drop-edge=top]:before:bottom-1/2 data-[drop-edge=bottom]:before:top-1/2", "data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100")}
+    className={cn("relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-(--pane-radius) [--pane-radius:2rem]", "before:pointer-events-none before:absolute before:inset-0 before:z-20 before:bg-primary/15 before:opacity-0 before:content-['']", "data-[drop-edge=left]:before:right-1/2 data-[drop-edge=right]:before:left-1/2", "data-[drop-edge=top]:before:bottom-1/2 data-[drop-edge=bottom]:before:top-1/2", "data-[drop-edge=left]:before:opacity-100 data-[drop-edge=right]:before:opacity-100 data-[drop-edge=top]:before:opacity-100 data-[drop-edge=bottom]:before:opacity-100", "data-[drop-edge]:before:ring-1 data-[drop-edge]:before:ring-inset data-[drop-edge]:before:ring-primary/50", "data-[drop-denied]:before:opacity-100 data-[drop-denied]:before:bg-destructive/10 data-[drop-denied]:before:ring-2 data-[drop-denied]:before:ring-inset data-[drop-denied]:before:ring-destructive/50")}
     onDragOver={(event) => {
       if (["application/x-tavi-pane", "application/x-tavi-tab", "application/x-tavi-session"].some((type) => event.dataTransfer.types.includes(type))) {
         event.preventDefault()
@@ -244,7 +254,7 @@ type WorkspaceLayoutProps = {
   onSessionDrop?: (side: "chat" | "code", id: string, targetId: string, edge: "left" | "right" | "top" | "bottom" | "center") => boolean | void
   renderSession?: (side: "chat" | "code", id: string) => React.ReactNode
   /** The start surface of a chat/code pane that has no conversation yet. */
-  renderDraftSession?: (side: "chat" | "code", paneId: string) => React.ReactNode
+  renderDraftSession?: (side: "chat" | "code", paneId: string, epoch: number) => React.ReactNode
   disabled?: boolean
 }
 
@@ -288,6 +298,20 @@ function focusPaneWhenRendered(paneId: PaneInstanceId): void {
   })
 }
 
+/**
+ * What to say when a drop is refused.
+ *
+ * There are two reasons and they are different promises: the workspace is
+ * full, or the placement would make a shape the workspace does not have.
+ * Saying "six views" for a fourth column in a three-column row would be a
+ * lie about what the reader has to do.
+ */
+function dropRefusalNotice(): string {
+  return getWorkspaceSnapshot().panes.length >= MAX_VISIBLE_PANES
+    ? "Six views are open. Close one before adding another."
+    : "That placement does not fit the workspace: three across, two down."
+}
+
 /** The connected workspace toolbar, empty state and tree renderer. */
 export function WorkspaceLayout({ className, children, activeSessionId = null, onOpenSession, onSessionDrop, renderSession, renderDraftSession, disabled = false }: WorkspaceLayoutProps) {
   const snapshot = useWorkspace()
@@ -313,7 +337,7 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
   const handleSessionDropRef = React.useRef<WorkspaceLayoutProps["onSessionDrop"]>(onSessionDrop)
   handleSessionDropRef.current = (side, id, targetId, edge) => {
     const accepted = onSessionDrop?.(side, id, targetId, edge)
-    setNotice(accepted === false ? "Six views are open. Close one before adding another." : null)
+    setNotice(accepted === false ? dropRefusalNotice() : null)
     return accepted
   }
   React.useLayoutEffect(() => {
@@ -625,13 +649,46 @@ export function WorkspaceLayout({ className, children, activeSessionId = null, o
   }, [panes, snapshot.paneState])
   const handleSessionDrop = React.useCallback<NonNullable<WorkspaceLayoutProps["onSessionDrop"]>>((side, id, targetId, edge) => {
     const accepted = onSessionDrop?.(side, id, targetId, edge)
-    setNotice(accepted === false ? "Six views are open. Close one before adding another." : null)
+    setNotice(accepted === false ? dropRefusalNotice() : null)
     return accepted
   }, [onSessionDrop])
+  /**
+   * Whether the rail's session can land here.
+   *
+   * A session already in the workspace is a move, so it is judged like one;
+   * a session that is not is a pane being added, so the cap and the grid are
+   * judged together. This is the same answer the drop itself gives, which is
+   * what keeps the highlight honest.
+   */
+  const wouldSessionDrop = React.useCallback<SessionDropGuard>((_side, id, targetId, edge) => {
+    const current = getWorkspaceSnapshot()
+    const existing = current.panes.find((pane) => pane.context?.sessionId === id)
+    if (existing) {
+      if (!targetId || existing.id === targetId) return true
+      return wouldDockChange(current.layout, existing.id, targetId, edge)
+    }
+    if (!targetId) return true
+    return wouldAddPaneAt(current.layout, targetId, edge)
+  }, [])
   React.useEffect(() => {
-    registerPointerSessionDrop(handleSessionDrop)
+    registerPointerSessionDrop(handleSessionDrop, wouldSessionDrop)
     return () => registerPointerSessionDrop(undefined)
-  }, [handleSessionDrop])
+  }, [handleSessionDrop, wouldSessionDrop])
+  /**
+   * Remembers the arrangement under the sessions it is showing.
+   *
+   * Every change is recorded, so the set the reader leaves behind is the set
+   * they can come back to: clicking any of its sessions in the rail restores
+   * this arrangement. A workspace with no session in it is not a group and
+   * is not written.
+   */
+  React.useEffect(() => {
+    if (disabled) return
+    rememberSessionGroup()
+    return subscribeWorkspace(() => {
+      rememberSessionGroup()
+    })
+  }, [disabled])
   React.useEffect(() => {
     if (disabled) return
     const pruneDeletedSessions = () => {

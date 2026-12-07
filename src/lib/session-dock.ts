@@ -69,6 +69,20 @@ export function getSessionDockStore(sessionKey: string): WorkspaceStore {
   return ensureEntry(sessionKey).store
 }
 
+/**
+ * The dock key a pane's tools are stored under.
+ *
+ * One rule, in one place, because the session's tools are opened from more than
+ * one surface — the session title bar's launchers, the workspace shortcuts, and
+ * the composer's dock — and two copies of this rule drift apart the moment a
+ * draft pane is involved. A pane bound to a saved conversation is keyed by the
+ * conversation, so its tools follow the conversation wherever it is shown; a
+ * draft has no conversation yet and is keyed by the pane that holds it.
+ */
+export function sessionKeyForPane(pane: Pick<PaneInstance, "id" | "context">): string {
+  return pane.context?.sessionId ?? `pane:${pane.id}`
+}
+
 export function getSessionDock(sessionKey: string): SessionDockSnapshot {
   return entries.get(sessionKey)?.snapshot ?? EMPTY_SNAPSHOT
 }

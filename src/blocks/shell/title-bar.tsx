@@ -6,9 +6,6 @@ import { Columns2Icon, PanelLeftIcon } from "lucide-react"
 import { SidebarTrigger } from "@/components/sidebar"
 import { TooltipIconButton } from "@/components/tooltip-icon-button"
 import { useComposerVariant } from "@/blocks/prompt-input/composer-variant"
-import { ViewsPicker, ViewsPickerProvider } from "@/blocks/workspace/views-picker"
-import type { PaneTypeKey } from "@/blocks/workspace/pane-types"
-import { openSessionTool } from "@/lib/session-dock"
 import { findChat } from "@/lib/chats"
 import { shownConversation } from "@/lib/conversation"
 import { findSession } from "@/lib/sessions"
@@ -61,19 +58,6 @@ export function TitleBar() {
       context: currentId ? { sessionId: currentId } : undefined,
     })
   }, [variant])
-
-  const onOpenViewFromTitleBar = React.useCallback(
-    (id: string) => {
-      const activePane = panes.find((pane) => pane.id === activePaneId)
-      const activeSessionKey =
-        activePane && (activePane.type === "chat" || activePane.type === "code-session")
-          ? (activePane.context?.sessionId ?? `pane:${activePane.id}`)
-          : (shownConversation() ?? `root:${variant}`)
-      openSessionTool(activeSessionKey, id as PaneTypeKey)
-      return true
-    },
-    [panes, activePaneId, variant],
-  )
 
   const onOpenParallelSession = React.useCallback(() => {
     if (panes.length >= MAX_VISIBLE_PANES) return
@@ -131,11 +115,6 @@ export function TitleBar() {
 
       {page === "session" ? (
         <div className="flex shrink-0 items-center gap-0.5 px-1">
-          {panes.length === 0 ? (
-            <ViewsPickerProvider onAdd={onOpenViewFromTitleBar}>
-              <ViewsPicker className="hidden sm:flex items-center gap-0.5" />
-            </ViewsPickerProvider>
-          ) : null}
           <TooltipIconButton
             tooltip="Open parallel session"
             size="icon-xs"

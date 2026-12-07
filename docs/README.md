@@ -31,4 +31,5 @@ and what it does and does not do.
 |---|---|
 | [`plan/later-on.md`](plan/later-on.md) | What is deferred, and why: the features that were deliberately left out, the things noticed while building, and the three that need a machine to check |
 | [`plan/docking.md`](plan/docking.md) | Which layout engine the workspace is built on and why: the requirements, the three candidates, the decision, what it does not settle, and the smallest experiment that would prove it |
+| [`plan/ui-ux-backlog.md`](plan/ui-ux-backlog.md) | Every remaining UI/UX item, compared against the reference app: workspace chrome, session surface, pane fidelity, rail, pages, settings, menus, cross-cutting quality, and the reference features that need a product decision |
 | [`plan/Plan_master.md`](plan/Plan_master.md) | The master plan the app was built from |

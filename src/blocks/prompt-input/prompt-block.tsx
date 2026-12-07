@@ -239,6 +239,7 @@ import {
 } from "@/components/attachment"
 import { Bubble, BubbleContent } from "@/components/bubble"
 import { Message, MessageContent } from "@/components/message"
+import { toast } from "@/components/toast"
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -255,7 +256,8 @@ import { ThreadBridgeProvider, useThreadBridge } from "./thread-bridge"
 import { WorkspaceHost } from "@/blocks/workspace/workspace-host"
 import { WorkspaceLayout } from "@/blocks/workspace/workspace-layout"
 import { SessionToolDock } from "@/blocks/workspace/session-tool-dock"
-import { addPane, dockPane, getWorkspaceSnapshot, setActivePane, setPaneContext, setPaneTitle, setPaneType } from "@/lib/workspace-state"
+import { addPane, dockPane, draftTarget, getWorkspaceSnapshot, newDraftEpoch, removePane, setActivePane, setPaneContext, setPaneTitle, setPaneType } from "@/lib/workspace-state"
+import { findSessionGroup, restoreSessionGroup } from "@/lib/session-groups"
 import { cn } from "@/lib/utils"
 import { CloneRepositoryDialog, type CloneState } from "./clone-dialog"
 import {
@@ -1302,6 +1304,13 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
    * Opening a session from the Sessions list puts the composer in Code, and
    * opening a chat puts it in Chat — a thread is a conversation with its own
    * job, and the composer is that job's furniture.
+   *
+   * **In the workspace it changes what a pane shows.** A session already in
+   * a pane is brought forward. A session that belongs to an arrangement the
+   * reader left behind brings that arrangement back, because choosing one of
+   * its sessions is asking for the shape they were seen in. Anything else
+   * takes over the focused session pane, exactly as clicking a pane and then
+   * a session does. Adding a seventh pane is never the answer.
    */
   const openThread = React.useCallback(
     (side: Side, id: string) => {
@@ -1312,22 +1321,33 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
         const current = getWorkspaceSnapshot()
         if (current.panes.length > 0) {
           const matching = current.panes.find((pane) => pane.context?.sessionId === id)
-          const focusedSession = current.panes.find((pane) => pane.id === current.activePaneId && (pane.type === "chat" || pane.type === "code-session"))
-          const target = matching ?? focusedSession
-          if (target) {
-            setPaneType(target.id, type)
-            setPaneTitle(target.id, thread?.title)
-            setPaneContext(target.id, { sessionId: id })
-            setActivePane(target.id)
+          if (matching) {
+            setActivePane(matching.id)
           } else {
-            const pane = addPane(type, { title: thread?.title, context: { sessionId: id } })
-            if (pane) setActivePane(pane.id)
+            const group = findSessionGroup(id, undefined, current)
+            const restored = group
+              ? restoreSessionGroup(group, id, (sessionId) =>
+                  Boolean(findChat(sessionId) ?? findSession(sessionId)),
+                )
+              : null
+            if (!restored) {
+              const target = draftTarget(current.panes, current.activePaneId, activeBySide[side])
+              if (target) {
+                setPaneType(target.id, type)
+                setPaneTitle(target.id, thread?.title)
+                setPaneContext(target.id, { sessionId: id })
+                setActivePane(target.id)
+              } else {
+                const pane = addPane(type, { title: thread?.title, context: { sessionId: id } })
+                if (pane) setActivePane(pane.id)
+              }
+            }
           }
         }
       }
       loadThread(side, id)
     },
-    [variant, setVariant, loadThread, isEmbeddedSessionPane],
+    [variant, setVariant, loadThread, isEmbeddedSessionPane, activeBySide],
   )
 
   /**
@@ -2191,36 +2211,53 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
    * It starts a new thread on the side it was asked for and empties the
    * composer. The thread that was open stays stored, and the other side's
    * thread is not touched at all.
+   *
+   * **In the workspace it changes the session the focused pane shows.** New is
+   * a session action, not a layout action: it puts a fresh draft where the
+   * selected session was, exactly as choosing another session from the rail
+   * would, and leaves every other pane alone. Adding a seventh pane instead
+   * would be refused at the six-pane cap, which is why New used to look like
+   * a no-op in a full workspace.
    */
   const reset = (side: Side = variant) => {
-    /* A new thread gets its own pane when the focused pane already holds a
-       saved conversation. Reusing that pane made New look like a no-op when
-       the previous conversation remained visible in a different render path,
-       and it also needlessly removed that session from the workspace. */
     let draftPaneId: string | null = null
     if (!isEmbeddedSessionPane) {
       const current = getWorkspaceSnapshot()
       if (current.panes.length > 0) {
-        const active = current.panes.find((pane) => pane.id === current.activePaneId)
         const type = side === "chat" ? "chat" : "code-session"
-        const target = active && !active.context?.sessionId && (active.type === "chat" || active.type === "code-session")
-          ? active
-          : addPane(type)
+        const target = draftTarget(
+          current.panes,
+          current.activePaneId,
+          activeBySide[side],
+        )
         if (!target) {
-          setNotice("Six views are open. Close one before starting another session.")
-          return
+          const added = addPane(type)
+          if (!added) {
+            toast.warning("Six views are open", {
+              description: "Close one before starting another session.",
+            })
+            return
+          }
+          setNotice(null)
+          draftPaneId = added.id
+        } else {
+          setNotice(null)
+          setPaneType(target.id, type)
+          setPaneContext(target.id, undefined)
+          setPaneTitle(target.id, undefined)
+          /* A reused draft keeps the words already typed in it unless the
+             pane's draft epoch moves on; the epoch is part of the composer's
+             key, so moving it mounts an empty composer. */
+          newDraftEpoch(target.id)
+          setActivePane(target.id)
+          draftPaneId = target.id
         }
-        setNotice(null)
-        setPaneType(target.id, type)
-        setPaneContext(target.id, undefined)
-        setPaneTitle(target.id, undefined)
-        setActivePane(target.id)
-        draftPaneId = target.id
       } else {
         setNotice(null)
       }
     }
     newThread(side)
+    if (draftPaneId) writeComposerDraft(`draft:${draftPaneId}`, "")
     const sideDraftKey = embeddedSession?.paneId
       ? `draft:${embeddedSession.paneId}`
       : side
@@ -2560,10 +2597,23 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
               return dockPane(second.id, first.id, edge)
             }
             const existing = getWorkspaceSnapshot().panes.find((pane) => pane.context?.sessionId === id)
-            if (existing) return existing.id === targetId || dockPane(existing.id, targetId, edge)
+            if (existing) {
+              if (!targetId || existing.id === targetId) {
+                setActivePane(existing.id)
+                return true
+              }
+              return dockPane(existing.id, targetId, edge)
+            }
             const pane = addPane(type, { title: thread.title, context: { sessionId: id } })
             if (!pane) return false
-            return dockPane(pane.id, targetId, edge)
+            if (!dockPane(pane.id, targetId, edge)) {
+              /* The placement was refused — the highlight should not have
+                 offered it, but the store is the last word. The pane it added
+                 must not be left behind as an unasked-for seventh view. */
+              removePane(pane.id)
+              return false
+            }
+            return true
           }}
           renderSession={(side, id) => {
             const thread = side === "chat" ? findChat(id) : findSession(id)
@@ -2576,10 +2626,10 @@ export function PromptBlock({ embeddedSession }: { embeddedSession?: { side: Com
               </ThreadBridgeProvider>
             )
           }}
-          renderDraftSession={(side, paneId) => (
-            <ThreadBridgeProvider key={`draft:${side}:${paneId}`} listenForOpenThread={false}>
+          renderDraftSession={(side, paneId, epoch) => (
+            <ThreadBridgeProvider key={`draft:${side}:${paneId}:${epoch}`} listenForOpenThread={false}>
               <ComposerVariantProvider key={side} initialVariant={side}>
-                <PromptBlock key={`draft:${side}:${paneId}`} embeddedSession={{ side, id: "", paneId }} />
+                <PromptBlock key={`draft:${side}:${paneId}:${epoch}`} embeddedSession={{ side, id: "", paneId }} />
               </ComposerVariantProvider>
             </ThreadBridgeProvider>
           )}

@@ -14,6 +14,9 @@ import { conversation, subscribeConversation } from "@/lib/conversation"
 import { getWorkspaceSnapshot, restoreWorkspace, setPaneState, type PaneInstance } from "@/lib/workspace-state"
 import type { WorkspaceNativeDragPayload } from "@/lib/desktop"
 import { parsePaneLocalState, serializePaneLocalState } from "@/lib/pane-state-transfer"
+import { sessionKeyForPane } from "@/lib/session-dock"
+import { findChat } from "@/lib/chats"
+import { findSession } from "@/lib/sessions"
 
 type PaneWindowRecord = {
   version: 1
@@ -120,6 +123,13 @@ export function PaneWindow({ paneId }: { paneId: string }) {
 
   const registration = pane ? PANE_REGISTRY.get(pane.type) : undefined
   const title = pane?.title ?? registration?.defaultTitle ?? "Pane"
+  /* An archived session is read-only, so a detached copy of it offers no view
+     launchers either — the same rule the docked pane follows. */
+  const archived = Boolean(
+    sessionId
+      ? (pane?.type === "chat" ? findChat(sessionId) : findSession(sessionId))?.archivedAt
+      : undefined,
+  )
   const side: ComposerVariant = pane?.type === "chat" ? "chat" : "code"
   const actions: PaneActions = {
     active: true,
@@ -139,7 +149,7 @@ export function PaneWindow({ paneId }: { paneId: string }) {
       <div className="flex min-h-0 min-w-0 flex-1">
         {!record || !pane || !registration ? <div className="m-auto p-6 text-center text-sm text-muted-foreground"><p>This pane’s saved window state is unavailable.</p><Button className="mt-3" size="sm" onClick={() => void dockBack()}>Dock back to workspace</Button></div>
           : pane.type === "chat" || pane.type === "code-session" ? (
-            <Pane id={pane.id} type={pane.type} title={title} icon={registration.icon} active onDockBack={() => void dockBack()} showViewActions={pane.type === "code-session"} getDragPayload={() => ({ kind: "pane", paneId: pane.id, paneState: serializePaneLocalState(getWorkspaceSnapshot().paneState[pane.id] ?? {}), busy })}>
+            <Pane id={pane.id} type={pane.type} title={title} icon={registration.icon} active onDockBack={() => void dockBack()} showViewActions={pane.type === "code-session" && !archived} sessionKey={sessionKeyForPane(pane)} getDragPayload={() => ({ kind: "pane", paneId: pane.id, paneState: serializePaneLocalState(getWorkspaceSnapshot().paneState[pane.id] ?? {}), busy })}>
               <ThreadBridgeProvider listenForOpenThread={false}>
                 <ComposerVariantProvider initialVariant={side}>
                   <PromptBlock embeddedSession={{ side, id: pane.context?.sessionId ?? "" }} />

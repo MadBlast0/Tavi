@@ -26,7 +26,7 @@ export function StoredThreadPane({ pane, actions, onOpen }: { pane: PaneInstance
   const title = pane.title ?? thread?.title ?? (side === "chat" ? "Chat" : "Code Session")
 
   return (
-    <Pane id={pane.id} type={pane.type} title={title} icon={Icon} active={actions.active} onClose={actions.onClose} onDockBack={actions.onDockBack} onSplit={actions.onSplit} onFocus={actions.onFocus} onMaximize={actions.onMaximize} maximized={actions.maximized} onPopOut={actions.onPopOut} popOutAvailable={actions.popOutAvailable} moveTargets={actions.moveTargets} onMoveTo={actions.onMoveTo} getDragPayload={actions.getDragPayload} showViewActions={pane.type === "code-session"}>
+    <Pane id={pane.id} type={pane.type} title={title} icon={Icon} active={actions.active} onClose={actions.onClose} onDockBack={actions.onDockBack} onSplit={actions.onSplit} onFocus={actions.onFocus} onMaximize={actions.onMaximize} maximized={actions.maximized} onPopOut={actions.onPopOut} popOutAvailable={actions.popOutAvailable} moveTargets={actions.moveTargets} onMoveTo={actions.onMoveTo} getDragPayload={actions.getDragPayload}>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">Saved transcript · read only in this pane</span>

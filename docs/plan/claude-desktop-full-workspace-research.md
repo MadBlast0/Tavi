@@ -36,10 +36,11 @@ Companion to `claude-desktop-workspace-reference.md`. Deeper, end-to-end coverag
 - Narrow window: buttons that don't fit move into the **⋮** menu. **Confirmed** (docs).
 - Adding a view docks it beside the active pane (Tavi interpretation); the app does not use a separate full-width "Add view" toolbar. **Likely** (Tavi reading; docs don't specify docking side but the drag/reposition model implies it).
 
-### 2.3 The '+ New' draft pane rule (Tavi)
-- Starting a new Code session while a saved session is open must leave that session visible and open a fresh draft in a new pane. Reusing a pane bound to a saved session made "New" destructive. **Tavi decision**, not Claude behavior. **Unverified** against Claude (docs do not prescribe the exact result of + New while a split is open).
-- If the active pane is already an empty conversation draft, reuse it. **Tavi decision**.
-- If the six-pane cap is reached, explain how to make room and preserve the current session. **Tavi decision**.
+### 2.3 The '+ New' rule in a multi-pane workspace (Tavi)
+- **+ New changes the session the focused pane shows**, exactly as clicking a session in the sidebar does. The docs say "To change which session a pane shows, click in that pane to give it focus, then click a session in the sidebar" ([Work in parallel with sessions](https://code.claude.com/docs/en/desktop#work-in-parallel-with-sessions)); the same rule is applied to New. **Tavi decision**, derived from the documented split-view rule. The docs do not separately prescribe what + New does while a split is open.
+- It does **not** add a pane, so it works at the six-pane cap and every other pane keeps its session. The saved session stays in the rail and its stored transcript is untouched. **Tavi decision**.
+- An already-focused draft is reused with a new draft epoch, so its composer starts empty. **Tavi decision**.
+- Only a workspace with no session pane at all grows one; only that case can be refused at the cap, and the refusal is a visible toast. **Tavi decision**.
 - A draft becomes a persisted session when the first message is sent, following Tavi's existing persistence flow. **Tavi decision**.
 
 ## 3. Docking mechanics

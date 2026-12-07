@@ -48,7 +48,62 @@ test("interacting with a header focuses its pane before acting", () => {
 
 test("narrow panes move common view actions to the overflow list", () => {
   const views = read("blocks", "workspace", "views-picker.tsx")
-  assert.ok(views.includes("getBoundingClientRect().width < 280"))
-  assert.ok(views.includes("ResizeObserver"))
+  const budget = read("blocks", "workspace", "launcher-budget.ts")
+  assert.ok(pane.includes("paneHeaderLayout(pane.getBoundingClientRect().width"))
+  assert.ok(pane.includes("visible={header.launchers}"))
+  assert.ok(views.includes("QUICK_LAUNCHERS.slice(0, visible)"))
+  assert.ok(budget.includes("export function paneHeaderLayout"))
   assert.ok(views.includes('aria-label="More views"'))
+})
+
+test("pop-out folds into the chevron at the compact width instead of vanishing", () => {
+  assert.ok(pane.includes("const popOutInHeader = Boolean(onPopOut) && popOutAvailable === true"))
+  assert.ok(pane.includes("const showPopOut = popOutInHeader && !header.compact"))
+  assert.ok(pane.includes("popOutInMenu={!showPopOut}"))
+  // In the browser build there is no pop-out at all; the menu item says so
+  // rather than the control disappearing without a word.
+  assert.ok(pane.includes('"Pop out unavailable"'))
+})
+
+test("every header control has an accessible name", () => {
+  // Icon-only buttons take their name from the tooltip that travels with them.
+  for (const tooltip of [
+    "Restore pane",
+    "Pop out into its own window",
+    "Dock back to workspace",
+    "Close",
+  ]) {
+    assert.ok(pane.includes(`tooltip="${tooltip}"`), `missing accessible name for ${tooltip}`)
+  }
+  assert.ok(pane.includes('aria-label="Pane menu"'))
+  assert.ok(read("blocks", "workspace", "views-picker.tsx").includes('aria-label="More views"'))
+})
+
+test("header controls appear in the order they are tabbed through", () => {
+  const order = [
+    "maximized && onMaximize",
+    "<ViewsPicker className=",
+    "showPopOut ?",
+    "<PaneMenu",
+    "onDockBack ?",
+    "onClose ?",
+  ]
+  const positions = order.map((marker) => pane.indexOf(marker))
+  for (let index = 0; index < positions.length; index += 1) {
+    assert.ok(positions[index] >= 0, `missing control: ${order[index]}`)
+    if (index > 0) {
+      assert.ok(
+        positions[index] > positions[index - 1],
+        `${order[index]} is drawn before ${order[index - 1]} but should follow it`,
+      )
+    }
+  }
+})
+
+test("the chevron's menu prints a shortcut where one exists", () => {
+  assert.ok(pane.includes("<DropdownMenuShortcut>{formatHotkey(WORKSPACE_SHORTCUTS.closePane, apple)}</DropdownMenuShortcut>"))
+})
+
+test("a long context label shrinks instead of overlapping the controls", () => {
+  assert.match(pane, /context \? \([\s\S]*?className="min-w-0 truncate/)
 })

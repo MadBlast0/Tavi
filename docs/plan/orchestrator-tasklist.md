@@ -1,7 +1,7 @@
 # Tavi orchestrator task list
 
 Owner: Tavi (orchestrator). Single source of truth for the docking-system UI/UX program.
-Companion: docs/plan/ui-ux-plan.md (task tracker), docs/plan/workspace-uiux-audit.md (20 fixes), docs/plan/claude-desktop-workspace-reference.md, docs/plan/claude-desktop-full-workspace-research.md.
+Companion: docs/plan/ui-ux-plan.md (task tracker), docs/plan/ui-ux-backlog.md (every remaining UI/UX item), docs/plan/workspace-uiux-audit.md (20 fixes), docs/plan/claude-desktop-workspace-reference.md, docs/plan/claude-desktop-full-workspace-research.md.
 
 Protocol:
 - One task per agent at a time. Forge (200k ctx) gets small single-concern slices with full context; compact between major groups.
@@ -28,8 +28,10 @@ Protocol:
 ## Phase 0 — Sentinel review (in flight)
 ## Phase 1 — Atlas architecture note (in flight, parallel)
 
-## Phase 1 — Chrome rework (product decision needed)
-Open question: move session-name drag handle to the left sidebar (session rows draggable) and move view-launchers (Terminal/Changes/Browser/Files/overflow) into the top caption bar left of window controls as an animated dropdown, removing the in-pane launcher bar. This revises §1.9. Requires Atlas architecture note + user approval before Forge.
+## Phase 1 — Chrome rework (RESOLVED 2026-12-07)
+Decision: the launchers stay at the top of the session, as Claude Code Desktop documents (`https://code.claude.com/docs/en/desktop#arrange-your-workspace`). The alternative — a caption-bar launcher — rested on a "Likely" inference the docs do not support, and in split view it would put one session's tools on a bar shared by several sessions. Rail rows were already draggable, so the drag-handle half of the old question was already true.
+
+Done in the same change: launchers collapse into the ⋮ menu one at a time by pane width (`launcher-budget.ts`); a read-only stored transcript offers none; one `sessionKeyForPane` rule replaces the two resolvers; the zero-pane caption picker was removed. Recorded in `ui-ux-plan.md` §1.9 and `ui-ux-handoff.md`. No further chrome rework is scheduled.
 
 ## Phase 2 — Per-pane content fidelity (one pane type at a time)
 - Terminal pane (visual + states + local sim)

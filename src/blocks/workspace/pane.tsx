@@ -33,6 +33,7 @@ import type { PaneTypeKey } from "./pane-types"
 import { openSessionTool } from "@/lib/session-dock"
 import { PaneTabStripContext } from "./layout/tab-strip-context"
 import { WORKSPACE_SHORTCUTS } from "./workspace-shortcuts"
+import { QUICK_LAUNCHERS, paneHeaderLayout, type PaneHeaderLayout } from "./launcher-budget"
 
 /**
  * The pane frame.
@@ -50,14 +51,24 @@ import { WORKSPACE_SHORTCUTS } from "./workspace-shortcuts"
  *   not move;
  * - the **content itself**, which the caller supplies.
  *
- * The title bar keeps the commonly used view buttons visible. On the right,
- * the pane's own controls are the same three in every pane, in the same
- * order: pop out, the chevron that opens the pane's menu, and close. A narrow
- * pane, or the browser build where pop-out cannot work, folds pop-out into
- * the chevron; maximize, move and split are always in that menu. A maximized
- * pane keeps a visible restore control in the header. A pane drawn in its own
- * window swaps close for dock back, because closing a detached pane returns
- * it to the workspace rather than discarding it.
+ * The title bar keeps the commonly used view buttons visible. They belong to
+ * the **session**, not to the window: Claude Code Desktop puts Terminal,
+ * Changes, Browser and Files at the top of the session and leaves the window
+ * caption to the window (`code.claude.com/docs/en/desktop#arrange-your-workspace`).
+ * A session pane is the session here, so its header is where they go, and a
+ * split view therefore gives each session its own launchers rather than one
+ * bar shared between them. They are offered only where a session can open
+ * them — a chat, a read-only stored transcript and an archived session have
+ * none — and a launcher that no longer fits moves into the ⋮ menu beside them
+ * instead of disappearing (`launcher-budget.ts`).
+ *
+ * On the right, the pane's own controls are the same three in every pane, in
+ * the same order: pop out, the chevron that opens the pane's menu, and close.
+ * A narrow pane, or the browser build where pop-out cannot work, folds pop-out
+ * into the chevron; maximize, move and split are always in that menu. A
+ * maximized pane keeps a visible restore control in the header. A pane drawn in
+ * its own window swaps close for dock back, because closing a detached pane
+ * returns it to the workspace rather than discarding it.
  */
 export function Pane({
   id,
@@ -136,13 +147,19 @@ export function Pane({
   onMoveBeside?: (targetId: string, edge: Exclude<DockEdge, "center">) => void
 }) {
   /**
-   * The compact threshold matches the view launchers' own. Below it the
-   * header has no room for a direct pop-out, so the action moves into the
-   * chevron. The browser build has no pop-out at all (`popOutAvailable` is
-   * false) and uses the same fallback, where the menu says why.
+   * The header is laid out from one measurement of the pane, not the window:
+   * a pane in a split is half the window, and the same header has to fit both.
+   * Below `PANE_HEADER_COMPACT_WIDTH` pop-out folds into the chevron; the
+   * launcher row gives up buttons to the ⋮ menu one at a time as the pane
+   * narrows (`launcher-budget.ts`). The browser build has no pop-out at all
+   * (`popOutAvailable` is false) and uses the same fold, where the menu says
+   * why.
    */
-  const [compact, setCompact] = React.useState(false)
-  const compactRef = React.useRef(false)
+  const popOutInHeader = Boolean(onPopOut) && popOutAvailable === true
+  const [header, setHeader] = React.useState<PaneHeaderLayout>({
+    compact: false,
+    launchers: QUICK_LAUNCHERS.length,
+  })
   const headerRef = React.useRef<HTMLDivElement>(null)
   /* A tab group lends its strip to the pane it is showing. The strip takes
      the title's place in the header, so the group pays for one chrome band
@@ -153,18 +170,18 @@ export function Pane({
     const pane = headerRef.current?.closest<HTMLElement>('[data-slot="pane"]')
     if (!pane) return
     const measure = () => {
-      const next = pane.getBoundingClientRect().width < 280
-      if (next === compactRef.current) return
-      compactRef.current = next
-      setCompact(next)
+      const next = paneHeaderLayout(pane.getBoundingClientRect().width, { popOut: popOutInHeader })
+      setHeader((current) =>
+        current.compact === next.compact && current.launchers === next.launchers ? current : next,
+      )
     }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(pane)
     return () => observer.disconnect()
-  }, [])
+  }, [popOutInHeader])
 
-  const showPopOut = Boolean(onPopOut) && popOutAvailable === true && !compact
+  const showPopOut = popOutInHeader && !header.compact
 
   return (
     <div
@@ -241,7 +258,7 @@ export function Pane({
               {title}
             </span>
             {context ? (
-              <span className="shrink-0 truncate text-xs text-muted-foreground/70">
+              <span className="min-w-0 truncate text-xs text-muted-foreground/70">
                 {context}
               </span>
             ) : null}
@@ -268,7 +285,7 @@ export function Pane({
                 return true
               }}
             >
-              <ViewsPicker className="flex items-center gap-0.5" paneId={id} />
+              <ViewsPicker className="flex items-center gap-0.5" paneId={id} visible={header.launchers} />
             </ViewsPickerProvider>
           ) : null}
           {showPopOut ? <TooltipIconButton tooltip="Pop out into its own window" size="icon-xs" onClick={onPopOut}><PictureInPicture2Icon /></TooltipIconButton> : null}

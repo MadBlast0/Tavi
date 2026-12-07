@@ -83,3 +83,56 @@ test("another saved conversation has its own transcript and can be activated", (
   assert.ok(source.includes("findSession(id)"), "code panes should read their own saved session")
   assert.ok(source.includes('onClick={() => onOpen(id)}'), "a stored pane should return to the live conversation")
 })
+
+test("the drag preview is the row lifted out, not a bare chip", () => {
+  const source = read("blocks", "workspace", "pointer-drag.ts")
+  assert.ok(source.includes("function createPreview("), "the drag should build a card for what is being carried")
+  assert.ok(
+    source.includes("const source = event.currentTarget.getBoundingClientRect()"),
+    "the card should start from the row it was picked up from",
+  )
+  assert.ok(
+    source.includes("translate3d(${source.left}px, ${source.top}px, 0)"),
+    "the first frame should draw the card exactly over that row",
+  )
+  assert.ok(source.includes("function liftPreview("), "the card should lift out of the row before it follows")
+  assert.ok(source.includes("function settlePreview("), "the card should animate into the cell it was dropped on")
+})
+
+test("a drop highlight is only drawn where the drop would be accepted", () => {
+  const source = read("blocks", "workspace", "pointer-drag.ts")
+  assert.ok(source.includes("sessionDropGuard?.(payload.side, payload.id, targetId, edge)"), "the target should be asked before the highlight is drawn")
+  assert.ok(source.includes("wouldDockChange("), "a pane move should be judged against the grid before it is offered")
+  assert.ok(source.includes('hit.dataset.dropDenied = ""'), "a refused placement should say no rather than pretend")
+  assert.ok(source.includes('document.body.style.cursor = "no-drop"'), "the pointer should show the refusal too")
+
+  const layout = read("blocks", "workspace", "workspace-layout.tsx")
+  assert.ok(layout.includes("data-[drop-denied]"), "the refused state needs a style of its own")
+})
+
+test("the rail marks every open pane's session, and the focused one strongest", () => {
+  const source = read("blocks", "shell", "sidebar-nav.tsx")
+  assert.ok(source.includes("const openSessionIds = React.useMemo("), "the rail should read the sessions open in panes")
+  assert.ok(source.includes("const focusedSessionId = React.useMemo("), "the rail should know which pane has the focus")
+  assert.ok(source.includes("active={railOpen(thread.id)}"), "a session open in any pane should be selected")
+  assert.ok(source.includes("focused={railFocused(thread.id)}"), "the focused pane's session should be marked as such")
+  assert.ok(source.includes("isActive={focused}"), "only the focused session should be the strongest selection")
+  assert.ok(
+    source.includes('active && !focused && "bg-sidebar-accent/50"'),
+    "an open but unfocused session should still read as selected, more quietly",
+  )
+})
+
+test("the workspace remembers an arrangement and brings it back from the rail", () => {
+  const layout = read("blocks", "workspace", "workspace-layout.tsx")
+  assert.ok(layout.includes("rememberSessionGroup()"), "every arrangement the reader leaves should be remembered")
+  assert.ok(layout.includes("wouldAddPaneAt(current.layout, targetId, edge)"), "the rail's highlight should ask the same grid rule as the drop")
+
+  const composer = read("blocks", "prompt-input", "prompt-block.tsx")
+  assert.ok(composer.includes("findSessionGroup(id, undefined, current)"), "a rail click should look for the set the session belongs to")
+  assert.ok(composer.includes("restoreSessionGroup(group, id,"), "finding a set should restore its whole shape")
+  assert.ok(
+    composer.includes("const target = draftTarget(current.panes, current.activePaneId, activeBySide[side])"),
+    "a session that is not part of a remembered set should take over the focused pane, never add a seventh",
+  )
+})
