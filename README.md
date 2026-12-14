@@ -805,15 +805,18 @@ so tool support is intermittent.
   kept separate rather than merged because Chat and Code are meant to lead
   somewhere different — sharing rows that happen to look alike would mean
   offering each mode something the other cannot honour.
-- **The thread menu has no Archive and no Move to project.** Right-clicking a
-  thread in the rail gives Pin, Rename, Copy ID, Delete, plus Fork in Code. Those
-  are the options the comparable apps offer that this one can actually honour.
-  Two that show up in Cursor, Zed and Kimi Code are left out on purpose. Archive
-  is the reversible option, and it needs somewhere to read archived threads and a
-  way back out of it, which would be a second list rather than a menu item. Move
-  to project needs a project to move to, and the only ones there are the
-  repositories that have been cloned, so the picker would open on a list that is
-  usually empty. An empty picker is worse than no picker.
+- **The thread menu shows more than it can do yet.** Right-clicking a thread in
+  the rail, or pressing the `…` button that appears on hover, gives the same
+  menu: Open in ▸ Split view, Pin, Mark as unread, Mute, Rename, Fork (Code
+  only), Copy ID, Archive and Delete. Rows that comparable apps have and this
+  one has no behaviour for yet — New window, VS Code, Explorer, Mark as
+  completed, Move to section, Nest under, Continue in cloud and Keep awake for
+  this session — are drawn disabled with a `Soon` hint instead of being hidden,
+  so the intended shape is visible, and they do nothing until each is built.
+  There are no shortcut hints because none of these actions has a shortcut.
+  Move to project is still absent: it needs a project to move to, and the
+  projects folder is usually empty, so the picker would open on a list with
+  nothing in it.
 - **Code's thread list is grouped by project, and projects are usually
   empty.** A session records the folder it was run against, so that is what the
   grouping uses. `GET /api/projects` currently returns an empty list because

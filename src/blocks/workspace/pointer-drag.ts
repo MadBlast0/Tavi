@@ -185,6 +185,10 @@ function liftPreview(
     return
   }
   requestAnimationFrame(() => {
+    /* Reading a layout property first makes the frame the card was inserted
+       in a real starting point, so the change below transitions out of the
+       row instead of being coalesced into it. */
+    void card.offsetWidth
     card.style.transition =
       "transform 240ms cubic-bezier(0.22, 1, 0.36, 1), width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 180ms ease-out, opacity 160ms ease-out"
     card.style.transform = `translate3d(${x + 14}px, ${y + 14}px, 0) scale(1.02) rotate(-2deg)`
@@ -235,7 +239,8 @@ export function beginPointerDrag(
   if (event.pointerType === "mouse" && event.button !== 0) return
   const startX = event.clientX
   const startY = event.clientY
-  const source = event.currentTarget.getBoundingClientRect()
+  const sourceElement = event.currentTarget
+  const source = sourceElement.getBoundingClientRect()
   pointerDragPending = true
   let active = false
   let ghost: HTMLDivElement | null = null
@@ -255,6 +260,7 @@ export function beginPointerDrag(
     if (settleTimer !== undefined) window.clearTimeout(settleTimer)
     ghost?.remove()
     ghost = null
+    delete sourceElement.dataset.dragging
     document.body.style.userSelect = ""
     document.body.style.cursor = ""
     clearDropMarkers()
@@ -267,6 +273,9 @@ export function beginPointerDrag(
       if (Math.hypot(dx, dy) < 6) return
       active = true
       document.body.style.userSelect = "none"
+      /* The row the card came from recedes while it is being carried, so the
+         card reads as that row lifted out rather than a second copy of it. */
+      sourceElement.dataset.dragging = "true"
       ghost = createPreview(payload, source, moveEvent.clientX, moveEvent.clientY)
       liftPreview(ghost, moveEvent.clientX, moveEvent.clientY)
       /* The lift is given a moment before the card starts following, so the

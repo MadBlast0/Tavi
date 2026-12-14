@@ -31,6 +31,7 @@ import {
   MAX_VISIBLE_PANES,
 } from "@/lib/workspace-state"
 import { rememberSessionGroup } from "@/lib/session-groups"
+import { toast } from "@/components/toast"
 import type { LayoutNode, PaneInstance, PaneInstanceId, PaneLocalState } from "@/lib/workspace-state"
 import { LayoutTree, WorkspaceLayoutContext } from "./layout/layout-tree"
 import { PANE_REGISTRY, paneTitleFor } from "./pane-registry"
@@ -87,7 +88,16 @@ function renderPane(panes: PaneInstance[], id: PaneInstanceId, activeSessionId: 
     }),
     onSplit: pane.type === "chat" || pane.type === "code-session" ? undefined : (edge: "left" | "right" | "top" | "bottom" | "center") => {
       const next = addPane(pane.type, { context: pane.context })
-      if (next) dockPane(next.id, pane.id, edge)
+      if (!next) return
+      if (!dockPane(next.id, pane.id, edge)) {
+        /* The new pane is never a no-op to dock, so a refusal is the grid.
+           Leaving it where `addPane` balanced it would be a split somewhere
+           the reader did not ask for. */
+        removePane(next.id)
+        toast.warning("That split does not fit", {
+          description: "The workspace is three across and two down.",
+        })
+      }
     },
   }
   if (pane.type === "chat" || pane.type === "code-session") {

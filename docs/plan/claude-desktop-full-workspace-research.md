@@ -54,6 +54,8 @@ Companion to `claude-desktop-workspace-reference.md`. Deeper, end-to-end coverag
 - Anthropic docs do not specify exact drop targets, edges, or tab groups. They say panes can be "arranged in any layout" by dragging headers and edges. **Confirmed** vagueness.
 - Tavi uses its own four-edge + center drop zones and tab groups, which go beyond the documented Claude drag/reposition behavior and must not be presented as Anthropic's exact undocumented algorithm. **Tavi extension** (ui-ux-research R5).
 - Drag-and-drop feedback: a clear insertion indicator before the drop. **Tavi requirement** (docking R12); docs don't describe the indicator.
+- Tavi's workspace is a 3×2 grid (three across, two rows, six panes). The shape is read back out of the arrangement tree, and a highlight is only drawn for a placement the store will accept; a refused edge shows a refusal instead of snapping elsewhere. The pointer drag lifts the sidebar row into a floating card, follows the pointer, and settles into the target half. **Tavi implementation** (2026-12-07); the docs describe draggable panes, not the preview or the indicator.
+- Tavi remembers arrangements per set of sessions and restores a whole split when any member is clicked in the rail; clicking a session that is not part of a remembered set takes over the focused pane. **Tavi decision** (user, 2026-12-07), built on the documented split-view rule for changing what a pane shows.
 
 ### 3.3 Tab groups
 - Multiple panes can share one place with one showing (tabbed group). **Tavi requirement** (docking R6); Anthropic docs do not document tab groups explicitly, though "any layout" and the pane model imply grouping. **Unverified** against docs.

@@ -8,7 +8,6 @@ import {
   ClockIcon,
   FolderIcon,
   ListFilterIcon,
-  PanelRightOpenIcon,
   PinIcon,
   PlusIcon,
   ShapesIcon,
@@ -32,16 +31,16 @@ import {
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
-  SidebarMenuAction,
   SidebarMenuItem,
 } from "@/components/sidebar"
 import { useComposerVariant } from "@/blocks/prompt-input/composer-variant"
+import { toast } from "@/components/toast"
 import {
   useNewThread,
   useThreadBridge,
 } from "@/blocks/prompt-input/thread-bridge"
 import { useNavPage, type NavPage } from "./nav-page"
-import { ThreadContextMenu } from "./thread-context-menu"
+import { ThreadMenus } from "./thread-context-menu"
 import type { RailThread } from "./rail-thread"
 import { listChats, onChatsChanged, type StoredChat } from "@/lib/chats"
 import { isRunning, subscribeStatuses } from "@/lib/conversation"
@@ -56,7 +55,7 @@ import type { Side } from "@/lib/sides"
 import { cn } from "@/lib/utils"
 import { startWorkspaceNativeDrag } from "@/lib/desktop"
 import { beginPointerDrag, isPointerDragActive } from "@/blocks/workspace/pointer-drag"
-import { addPane, dockPane, getWorkspaceSnapshot, MAX_VISIBLE_PANES, setActivePane, useWorkspace } from "@/lib/workspace-state"
+import { addPane, dockPane, getWorkspaceSnapshot, MAX_VISIBLE_PANES, removePane, setActivePane, useWorkspace } from "@/lib/workspace-state"
 
 /**
  * The rail's own view of a chat, and of a session.
@@ -125,7 +124,10 @@ const ROW = "gap-2 p-0 px-2 text-[0.8125rem]"
  * merge, and a row that cannot be opened looks like a row that merely is not
  * open, which is a lie about how much of this app exists.
  */
-const THREAD = cn(ROW, "text-sidebar-foreground/70 data-active:text-sidebar-accent-foreground")
+const THREAD = cn(
+  ROW,
+  "text-sidebar-foreground/70 transition-opacity data-active:text-sidebar-accent-foreground data-[dragging=true]:opacity-40",
+)
 
 /** Groups sit tight against the rows they contain. */
 const GROUP = "px-2 py-1"
@@ -433,6 +435,7 @@ function ThreadRow({
      work it out again from a snapshot that may have moved on. */
   const alreadyOpen = active
   const canOpenBeside = alreadyOpen || workspace.panes.length < MAX_VISIBLE_PANES
+  const noRoom = `${MAX_VISIBLE_PANES} views are open. Close one before opening another beside it.`
   const openBeside = () => {
     setRowNotice(null)
     const current = getWorkspaceSnapshot()
@@ -442,7 +445,7 @@ function ThreadRow({
       return
     }
     if (current.panes.length >= MAX_VISIBLE_PANES) {
-      setRowNotice("Six views are open. Close one before opening another beside it.")
+      setRowNotice(noRoom)
       return
     }
     if (!current.activePaneId) {
@@ -450,99 +453,128 @@ function ThreadRow({
       return
     }
     const pane = addPane(paneType, { title: thread.title, context: { sessionId: thread.id } })
-    if (pane && !dockPane(pane.id, current.activePaneId, "right")) {
-      // The new pane is still valid in the workspace if the target disappeared
-      // between reading the active pane and docking it.
-      setActivePane(pane.id)
+    if (!pane) {
+      setRowNotice(noRoom)
+      return
     }
+    if (!dockPane(pane.id, current.activePaneId, "right")) {
+      /* The dock is refused either because the target disappeared between
+         reading it and docking, or because the placement would break the
+         grid. If the target is still there it is the grid, and the pane just
+         added must not be left behind somewhere the reader did not ask for. */
+      const anchorStillThere = getWorkspaceSnapshot().panes.some((item) => item.id === current.activePaneId)
+      if (anchorStillThere) {
+        removePane(pane.id)
+        toast.warning("That view does not fit", {
+          description: "The workspace is three across and two down.",
+        })
+        return
+      }
+    }
+    setActivePane(pane.id)
   }
   return (
-    /* The context menu supplies the row's own <li>, so what goes in is the
-       button and the timestamp and nothing else. */
-    <ThreadContextMenu thread={thread}>
-      <SidebarMenuButton
-        size="sm"
-        className={cn(THREAD, active && !focused && "bg-sidebar-accent/50")}
-        isActive={focused}
-        draggable
-        onPointerDown={(event) => {
-          beginPointerDrag(event, {
-            kind: "session",
-            id: thread.id,
-            side: thread.side,
-            label: thread.title,
-          })
-        }}
-        onDragStart={(event) => {
-          if (isPointerDragActive()) {
-            event.preventDefault()
-            return
-          }
-          if (startWorkspaceNativeDrag(event.currentTarget, { kind: "session", id: thread.id, side: thread.side }, event.nativeEvent)) return
-          event.dataTransfer.setData("application/x-tavi-session", JSON.stringify({ id: thread.id, side: thread.side }))
-          event.dataTransfer.effectAllowed = "copyMove"
-        }}
-        onClick={() => onOpen(thread.id)}
-        title={thread.title}
-      >
-        {/* The pin says this thread is one to come back to. It is drawn rather
-            than only felt through ordering, because a pin you cannot see is a
-            pin you forget you set. */}
-        {thread.pinnedAt ? (
-          <PinIcon
-            aria-hidden="true"
-            className="size-3 shrink-0 text-sidebar-foreground/50"
-          />
-        ) : null}
-        {/* The crossed-out bell says this thread is muted: it still runs, and
-            its reply still lands in it, but the reader does not want to be
-            interrupted about it. It is a symbol rather than a colour, because
-            a colour on its own is not a message. */}
-        {thread.mutedAt ? (
-          <BellOffIcon
-            aria-hidden="true"
-            className="size-3 shrink-0 text-sidebar-foreground/50"
-          />
-        ) : null}
-        {/* The dot says this thread is answering right now. It is driven by
-            the live stream rather than by a flag the row makes up, so it
-            appears on exactly one row and only while a reply is in flight —
-            and on no row at all when nothing is running, which is quieter
-            than a column of grey dots. */}
-        {running ? (
-          <span
-            aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full bg-success motion-safe:animate-pulse"
-          />
-        ) : null}
-        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
-      </SidebarMenuButton>
-      {/* The badge is absolutely positioned over the row, and the context
-          menu's trigger is the row itself, so the badge is carried inside the
-          trigger rather than beside it.
+    /* The row's menus supply the <li> itself, so what goes in is the button,
+       the timestamp and the hover button, and nothing else. */
+    <ThreadMenus
+      thread={thread}
+      onOpenBeside={openBeside}
+      openBesideHint={canOpenBeside ? undefined : noRoom}
+    >
+      {(moreButton, acting) => (
+        <>
+          <SidebarMenuButton
+            size="sm"
+            className={cn(THREAD, active && !focused && "bg-sidebar-accent/50")}
+            isActive={focused}
+            draggable
+            onPointerDown={(event) => {
+              beginPointerDrag(event, {
+                kind: "session",
+                id: thread.id,
+                side: thread.side,
+                label: thread.title,
+              })
+            }}
+            onDragStart={(event) => {
+              if (isPointerDragActive()) {
+                event.preventDefault()
+                return
+              }
+              if (startWorkspaceNativeDrag(event.currentTarget, { kind: "session", id: thread.id, side: thread.side }, event.nativeEvent)) return
+              event.dataTransfer.setData("application/x-tavi-session", JSON.stringify({ id: thread.id, side: thread.side }))
+              event.dataTransfer.effectAllowed = "copyMove"
+            }}
+            onClick={() => onOpen(thread.id)}
+            title={thread.title}
+          >
+            {/* The pin says this thread is one to come back to. It is drawn rather
+                than only felt through ordering, because a pin you cannot see is a
+                pin you forget you set. */}
+            {thread.pinnedAt ? (
+              <PinIcon
+                aria-hidden="true"
+                className="size-3 shrink-0 text-sidebar-foreground/50"
+              />
+            ) : null}
+            {/* The crossed-out bell says this thread is muted: it still runs, and
+                its reply still lands in it, but the reader does not want to be
+                interrupted about it. It is a symbol rather than a colour, because
+                a colour on its own is not a message. */}
+            {thread.mutedAt ? (
+              <BellOffIcon
+                aria-hidden="true"
+                className="size-3 shrink-0 text-sidebar-foreground/50"
+              />
+            ) : null}
+            {/* The dot says this thread is answering right now. It is driven by
+                the live stream rather than by a flag the row makes up, so it
+                appears on exactly one row and only while a reply is in flight —
+                and on no row at all when nothing is running, which is quieter
+                than a column of grey dots. */}
+            {running ? (
+              <span
+                aria-hidden="true"
+                className="size-1.5 shrink-0 rounded-full bg-success motion-safe:animate-pulse"
+              />
+            ) : null}
+            <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+          </SidebarMenuButton>
+          {/* The hover button is drawn first so the badge paints over it: the
+              hand-over reads as the timestamp collapsing to reveal the button,
+              rather than the button landing on top of a timestamp still there. */}
+          {moreButton}
+          {/* The badge is absolutely positioned over the row, and the context
+              menu's trigger is the row itself, so the badge is carried inside the
+              trigger rather than beside it.
 
-          It says one of three things, and never two at once: the thread is
-          answering, there is something in it the reader has not looked at,
-          or — when neither of those is true — when it was last touched. */}
-      <SidebarMenuBadge className="text-sidebar-foreground/70 group-hover/menu-item:opacity-0 group-focus-within/menu-item:opacity-0">
-        {running
-          ? "Running"
-          : thread.unreadAt
-            ? "New"
-            : formatWhen(thread.updatedAt)}
-      </SidebarMenuBadge>
-      <SidebarMenuAction
-        showOnHover
-        aria-label={alreadyOpen ? `Focus ${thread.title} pane` : `Open ${thread.title} beside the active view`}
-        title={!canOpenBeside ? "Six views are open. Close one before opening another beside it." : alreadyOpen ? "Focus this view" : "Open beside active view"}
-        aria-disabled={!canOpenBeside}
-        onClick={openBeside}
-        className={cn("end-1 group-hover/menu-item:opacity-100 group-focus-within/menu-item:opacity-100", !canOpenBeside && "cursor-not-allowed opacity-50")}
-      >
-        <PanelRightOpenIcon aria-hidden="true" />
-      </SidebarMenuAction>
-      {rowNotice ? <span role="status" className="sr-only">{rowNotice}</span> : null}
-    </ThreadContextMenu>
+              It says one of three things, and never two at once: the thread is
+              answering, there is something in it the reader has not looked at,
+              or — when neither of those is true — when it was last touched.
+
+              It shares one corner with the hover button and hands that corner
+              over with a morph instead of a fade: both boxes end on the same
+              right-hand edge and are the same height, so `origin-right` is the
+              same point for each, and one collapses along X while the other
+              opens out from it. */}
+          <SidebarMenuBadge
+            className={cn(
+              "text-sidebar-foreground/70 origin-right delay-0",
+              acting
+                ? "scale-x-0 opacity-0 transition-[scale,opacity] duration-200 ease-out-cubic"
+                : "scale-x-100 opacity-100 transition-[scale,opacity] duration-300 ease-spring",
+            )}
+          >
+            {running
+              ? "Running"
+              : thread.unreadAt
+                ? "New"
+                : formatWhen(thread.updatedAt)}
+          </SidebarMenuBadge>
+          {rowNotice ? <span role="status" className="sr-only">{rowNotice}</span> : null}
+        </>
+      )}
+    </ThreadMenus>
   )
 }
 

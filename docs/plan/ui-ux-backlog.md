@@ -389,7 +389,7 @@ documented in the shortcut sheet.
 
 ## A7 — Drag and drop completeness
 
-**Priority:** P1 · **Decision:** no
+**Priority:** P1 · **Decision:** no · **Status:** done (2026-12-07), for the in-window pointer drag; the native cross-window transport still needs a physical-pointer check
 
 **Now.** Pane and session drags are implemented for pane centres, edges, tabs, and
 the rail; cross-group tab drops were fixed; the native transport exists. The audit
@@ -413,6 +413,34 @@ target · Escape · native window crossing · browser fallback.
 
 **Done when.** A cursor that says “drop here” always produces the promised result,
 and a refused target never looks accepted in either transport.
+
+**Resolved (2026-12-07).** The in-window drag is the custom pointer drag, so that is
+where the promise is made, and it now makes one the drop can keep:
+
+- **The preview is the row, lifted.** `pointer-drag.ts` builds a card from the
+  session's own mark and title, draws its first frame exactly over the sidebar row,
+  morphs it out to the pointer size with a slight tilt, and lets it trail the
+  pointer with a short eased follow. The row it came from recedes while it is
+  carried. On drop the card flies into the half of the target it will occupy and
+  fades as the pane appears; a cancelled drag removes it. `prefers-reduced-motion`
+  skips the morph and the flight.
+- **The highlight is the drop.** `workspaceGridRows` reads the shape back out of the
+  arrangement tree (a horizontal split adds row widths, a vertical split stacks
+  rows, a leaf is one cell), and `fitsWorkspaceGrid` allows at most three across any
+  row and two rows. `wouldDockChange` refuses a move that would break it, and the
+  store refuses the same move; `wouldAddPaneAt` asks it for a session that is not in
+  the workspace yet. The pointer drag asks those functions before drawing a
+  highlight, so a full row shows no right-edge highlight. An edge that cannot take
+  the drop is not snapped to another: it is drawn as refused (`data-drop-denied`,
+  `no-drop` cursor), and a drop that is refused anyway says why in the workspace
+  notice.
+- **Escape cancels, and a cancelled drag changes nothing.**
+
+The native cross-window transport keeps its own target preview. Its drop goes
+through the same store, so an illegal placement is refused there too, but its
+`data-drop-edge` preview is computed before the payload can be read and has not
+been made grid-aware. A physical pointer drag across windows is still the open
+verification (A5).
 
 ## A8 — Notices, close guards, and destructive pane actions
 
@@ -542,6 +570,46 @@ pane frees a slot.
 
 **Done when.** The cap is a deliberate product rule, not an implementation leak,
 and no control is disabled without a reason the user can see.
+
+## A13 — Remembered session arrangements
+
+**Priority:** P1 · **Decision:** made (2026-12-07) · **Status:** done (2026-12-07)
+
+**Was.** The workspace remembered one arrangement: the last one written to
+`workspace.layout.v1`. Clicking a session in the rail either focused a pane that
+showed it or took over the focused pane. A set of sessions the reader had arranged,
+left, and wanted back could only be rebuilt by hand.
+
+**Decision (2026-12-07).** The user chose **Remember arrangements**. Clicking any
+session from an earlier set restores that set's whole split, so switching between
+sets is one click on any of their tabs.
+
+**Build.** `src/lib/session-groups.ts` keeps up to 24 arrangements in
+`workspace.groups.v1`, newest first. A group is named by its sorted set of session
+ids, so a click can find it from any member, and it is stored as the validated
+workspace geometry (`PersistedWorkspace`) plus when it was last used. A set is
+only remembered when it has at least two sessions: one session has no shape to
+bring back. Decoding refuses a shape that does not parse, does not fit the 3×2
+grid, names a different set than it draws, or has fewer than two sessions.
+`openThread` looks a session up in the groups only when it is not already in a
+pane, and a group whose sessions no longer all exist is not restored; the click
+then falls back to `draftTarget` and takes over the focused pane. A click while
+the workspace has no panes opens the session in the main surface as before,
+rather than conjuring a split the reader did not ask for. `store.replace` puts a
+remembered arrangement in place atomically after validating it, and the rail
+click focuses the clicked session's pane afterwards.
+
+**States.** No groups · one group · many groups · group already open · group with
+a deleted session · corrupt storage · quota failure (the write is best-effort and
+the workspace keeps working).
+
+**Files.** `src/lib/session-groups.ts`, `src/lib/session-groups.test.ts`,
+`src/lib/workspace-state.ts`, `src/blocks/prompt-input/prompt-block.tsx`,
+`src/blocks/workspace/workspace-layout.tsx`.
+
+**Done when.** Arranging sessions, leaving for another set, and clicking one of the
+first set's sessions brings the first set back exactly, with the clicked session
+focused; and a click never grows the workspace past six panes.
 
 ---
 

@@ -69,8 +69,45 @@ focus, then click a session in the sidebar" — applied to New.
   over the workspace rather than in the hidden root composer.
 - The saved session stays in the rail and its stored transcript is untouched.
 
+## Drag, grid and remembered arrangements (2026-12-07)
+
+The in-window drag is the custom pointer drag in
+`src/blocks/workspace/pointer-drag.ts`, and it now carries a real preview. On
+pickup it draws a card from the row's own mark and title exactly over that row,
+morphs it out to pointer size with a slight tilt, and follows the pointer with a
+short eased trail; the row itself recedes. On drop the card flies into the half
+of the cell it will occupy and fades as the pane appears. A cancelled drag
+removes it, and `prefers-reduced-motion` skips the morph and the flight.
+
+The highlight is now the same answer as the drop:
+
+- `workspaceGridRows` reads the shape out of the arrangement tree: a horizontal
+  split adds its children's row widths, a vertical split stacks their rows, and
+  a pane or tab group is one cell. `fitsWorkspaceGrid` allows at most three
+  across any row and at most two rows.
+- `wouldDockChange` refuses a move that would break the grid and the store
+  refuses the same move, so a highlight is never drawn for a placement the
+  store would reject. `wouldAddPaneAt` asks the same question for a session that
+  is not in the workspace yet, and the rail drag's guard uses it.
+- A refused edge is shown as refused (`data-drop-denied`, `no-drop` cursor)
+  rather than snapped to a legal edge, and a refused drop explains itself in the
+  workspace notice: six views, or the 3×2 shape.
+
+The rail selection follows the whole workspace, not just the composer's active
+thread: every session open in a pane is selected, the focused pane's session is
+the strongest (`isActive`), and the others are selected more quietly. Clicking a
+session that is not open no longer adds a pane; it takes over the focused
+session pane, which is the same rule New follows (`A2.1`).
+
+Arrangements are remembered in `src/lib/session-groups.ts` (storage key
+`workspace.groups.v1`, at most 24 groups, newest first). A group is named by its
+sorted session ids and stored as validated workspace geometry. Clicking any
+session of a group that is not currently open restores the whole split and
+focuses the clicked session. Groups with fewer than two sessions are not kept,
+and a group whose sessions no longer all exist is not restored.
+
 ## Verification
 
-`bun run typecheck`, `bun run build` and `bun run test` pass; the final full-suite checkpoint reports 486 passing tests. The dock-back request helper has runtime tests for matching acknowledgements, refusal, timeout and listener cleanup. `cargo check --manifest-path src-tauri/Cargo.toml` passes, and `bun run tauri dev` compiles and starts the native app. Physical pointer drag through accepted native drop, provider-generated cross-window streaming, assistive-technology review and pixel comparison against a Claude Desktop screenshot remain outstanding. A command-driven native event probe verified snapshot synchronization, but it is not evidence of provider-generated streaming.
+`bun run typecheck`, `bun run build` and `bun run test` pass; the final full-suite checkpoint reports 508 passing tests. The PowerShell wrapper can print a `NativeCommandError` and a non-zero exit for a successful build because Vite writes its chunk-size warning to stderr; `cmd /c "bun run build"` reports `EXIT:0`, and `dist/` is written. The dock-back request helper has runtime tests for matching acknowledgements, refusal, timeout and listener cleanup. `cargo check --manifest-path src-tauri/Cargo.toml` passes, and `bun run tauri dev` compiles and starts the native app. Physical pointer drag through accepted native drop, provider-generated cross-window streaming, assistive-technology review and pixel comparison against a Claude Desktop screenshot remain outstanding. A command-driven native event probe verified snapshot synchronization, but it is not evidence of provider-generated streaming.
 
 The launcher rules were also checked in the running app, not only in source: at a 488px pane all four buttons draw; at 322px all four still fit; at 321px Browser moves into the ⋮ menu first; at 300px three draw; at 280px two; at 244px Terminal alone; at 243px and below only the ⋮ remains and the title still reads; widening the pane restores the buttons. Clicking Terminal opens it in that session's dock, and the console stayed clean.

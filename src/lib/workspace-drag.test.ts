@@ -88,7 +88,7 @@ test("the drag preview is the row lifted out, not a bare chip", () => {
   const source = read("blocks", "workspace", "pointer-drag.ts")
   assert.ok(source.includes("function createPreview("), "the drag should build a card for what is being carried")
   assert.ok(
-    source.includes("const source = event.currentTarget.getBoundingClientRect()"),
+    source.includes("const source = sourceElement.getBoundingClientRect()"),
     "the card should start from the row it was picked up from",
   )
   assert.ok(
